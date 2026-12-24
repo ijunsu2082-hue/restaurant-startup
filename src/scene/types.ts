@@ -31,5 +31,7 @@ export interface FloorSceneProps {
    * the security-camera look falls away and it settles into the plan view with table states. Clamped to 0..2.
    */
   story?: { readonly current: number };
+  /** Called once, when every shader is compiled and the first real frame is about to show. The intro starts here. */
+  onReady?: () => void;
   className?: string;
 }
