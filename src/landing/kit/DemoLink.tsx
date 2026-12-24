@@ -37,7 +37,8 @@ export function DemoLink({ from }: { from: string }) {
     document.documentElement.dataset.leaving = '';
     let stage: HTMLElement | null = null;
     const transition = document.startViewTransition(async () => {
-      navigate('/demo');
+      // The room is already built on screen, so the demo should not build it a second time.
+      navigate('/demo', { state: { roomBuilt: true } });
       await until(() => !!document.querySelector('.d-app'), 1500);
       window.scrollTo({ top: 0, behavior: 'instant' });
       if (source?.isConnected) source.style.viewTransitionName = '';

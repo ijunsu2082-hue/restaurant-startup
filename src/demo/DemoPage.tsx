@@ -1,6 +1,6 @@
 import { AnimatePresence, MotionConfig } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { createSim } from '../sim/engine';
 import { useSimClock } from '../sim/useSim';
 import './demo.css';
@@ -53,7 +53,9 @@ export default function DemoPage() {
   }, [tab]);
 
   // The room builds itself and the panels slide in around it once, not every time the tab comes back.
-  const [opening, setOpening] = useState(tab === 'live');
+  // Coming from the landing page the room is already standing, so it is not built a second time.
+  const roomBuilt = Boolean(useLocation().state?.roomBuilt);
+  const [opening, setOpening] = useState(tab === 'live' && !roomBuilt);
   useEffect(() => {
     if (!opening) return;
     if (tab !== 'live') return setOpening(false);
