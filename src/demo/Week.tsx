@@ -61,7 +61,7 @@ function Heatmap({ r, peak }: { r: WeeklyReport; peak: { day: number; hour: numb
   return (
     <section className="d-heat" aria-labelledby="d-heat-h">
       <div className="d-week-head">
-        <h2 id="d-heat-h" className="d-h">Guests in the room, by day and hour</h2>
+        <h2 id="d-heat-h" className="d-h">Guests served, by day and hour</h2>
         <div className="d-scale" aria-hidden="true"><span>{min}</span><i /><span>{max} guests</span></div>
         <label className="d-check"><input type="checkbox" checked={numbers} onChange={(e) => setNumbers(e.target.checked)} /><span>Show numbers</span></label>
       </div>
@@ -149,7 +149,7 @@ function Staffing({ r, day, onDay }: { r: WeeklyReport; day: number; onDay: (d: 
         </div>
       </div>
       <p className="d-staff-sum" aria-live="polite">
-        {dayName(r.days[day])} peaks at {peak} guests in the room. Tables wait {mmss(r.avgGreetByDay[day])} for their first waiter on average.
+        {dayName(r.days[day])} peaks at {peak} guests served in an hour. Tables wait {mmss(r.avgGreetByDay[day])} for their first waiter on average.
       </p>
       <ul className="d-key" aria-hidden="true">
         <li><i className="d-unit" data-kind="on" />On the rota and needed</li>

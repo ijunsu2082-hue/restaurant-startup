@@ -75,7 +75,7 @@ function Heatmap({ report, found }: { report: WeeklyReport; found: Findings }) {
   return (
     <figure className="l-heat">
       <figcaption>
-        <h3>Guests in the room, by hour</h3>
+        <h3>Guests served, by hour</h3>
         <p className="tnum">
           <b>{report.guests[cell.day][cell.hour]} guests</b> on {DAY_NAMES[report.days[cell.day]]} at {hourName(report.hours[cell.hour])}
         </p>

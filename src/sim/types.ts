@@ -148,7 +148,7 @@ export const DIRTY_ALERT_SECONDS = 60;
 export interface WeeklyReport {
   days: string[]; // Mon..Sun
   hours: number[]; // 11..22, start of each hour
-  /** guests[day][hour] */
+  /** Guests served in that hour, guests[day][hour]. Tables turn, so this can exceed the seat count. */
   guests: number[][];
   /** Suggested waiters on the floor, staff[day][hour] */
   staff: number[][];
