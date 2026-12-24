@@ -1,0 +1,4 @@
+# The person detector. Brings PyTorch, so several gigabytes. Needs Python 3.11 or newer.
+# Code and the nano and small weights are Apache-2.0. Do not add rfdetr[plus]: its sizes are not.
+-r requirements.txt
+rfdetr==1.14.0

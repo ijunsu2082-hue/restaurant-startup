@@ -9,7 +9,8 @@ Green is a free table. Red is a seated table with a running timer. Amber is a ta
 - **End of the week:** peak hours, and how many waiters each hour needs.
 
 This repository holds the landing page (`/`) and a demo (`/demo`): a simulated restaurant in 3D, seen from
-above or through its security cameras. All demo data is made up. There is no real video or detection model here.
+above or through its security cameras. All demo data is made up. The real camera tracker is a separate Python
+program in `vision/`.
 
 ## Parts
 
@@ -20,6 +21,7 @@ above or through its security cameras. All demo data is made up. There is no rea
 | `src/demo` | The live dashboard around the scene | default export `DemoPage` in `DemoPage.tsx` |
 | `src/landing` | The landing page | `LandingPage` in `LandingPage.tsx` |
 | `src/ui` | Tokens, logo, formatting | shared |
+| `vision` | Python camera tracker | its `/state` output uses the table and alert fields in `src/sim/types.ts` |
 
 `src/sim/types.ts`, `src/sim/layout.ts` and `src/scene/types.ts` are the contract between the parts.
 The page that owns a sim calls `useSimClock(sim)` once; everything else reads `sim.state` or `useSimState(sim)`.
