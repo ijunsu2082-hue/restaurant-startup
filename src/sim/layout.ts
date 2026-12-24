@@ -22,7 +22,8 @@ export const BAR = { x: -6.6, z: -4.9, width: 3.6, depth: 0.7 } as const;
 
 /**
  * Three rows of four. Aisles stay clear at z = -4.2, z = -1.05, z = 1.9 and z = 4.9,
- * and along the columns x = -6, x = -2.4, x = 1.1, x = 4.6 and x = 8.2.
+ * and along the columns x = -6, x = -2.4, x = 1.1, x = 4.6 and x = 8.2. The front row is offset,
+ * so its gaps are at x = -1.45, x = 1.85 and x = 4.6.
  */
 export const TABLES: TableDef[] = [
   { id: 'T1', seats: 4, x: -4.2, z: -2.6, shape: 'square', w: 1.0, d: 1.0, rotation: 0 },

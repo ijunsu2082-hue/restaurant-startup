@@ -20,5 +20,16 @@ export interface FloorSceneProps {
   cctv?: boolean;
   /** Cheaper shadows and lower pixel ratio for small or secondary views. */
   quality?: 'high' | 'low';
+  /**
+   * Play the opening once on mount: the room builds itself, the lamps come on, then the table states light up.
+   * Ignored under prefers-reduced-motion.
+   */
+  intro?: boolean;
+  /**
+   * Scroll-driven story, read every frame. When set it overrides view, cctv, showDetections and showStatus.
+   * 0: raw CAM 2 footage. 0 to 1: detection boxes draw on, table by table. 1 to 2: the camera lifts out of CAM 2,
+   * the security-camera look falls away and it settles into the plan view with table states. Clamped to 0..2.
+   */
+  story?: { readonly current: number };
   className?: string;
 }
