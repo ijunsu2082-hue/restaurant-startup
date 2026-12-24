@@ -1,0 +1,51 @@
+/* Fourtop design tokens. Blue is the brand and the room. Green, red and amber only ever mean table state. */
+:root {
+  --blue: #1f47a6;
+  --blue-deep: #142f73;
+  --blue-night: #0d1f4d;
+  --blue-tint: #dfe7fa;
+  --white: #ffffff;
+  --grey-50: #f5f5f3;
+  --grey-100: #ebebe8;
+  --grey-200: #dadad6;
+  --grey-400: #a3a49f;
+  --grey-600: #5c5e5a;
+  --ink: #14161c;
+
+  /* Fills. Use the -text variants for text on light backgrounds. */
+  --free: #2fbf71;
+  --seated: #ee4b4b;
+  --dirty: #f5b52e;
+  --free-text: #14713f;
+  --seated-text: #b3262b;
+  --dirty-text: #7d5600;
+
+  --font: 'Archivo Variable', 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+  --r-s: 6px;
+  --r-m: 10px;
+  --r-l: 18px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--white);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4, p, figure { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.tnum { font-variant-numeric: tabular-nums; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.route-loading { min-height: 100dvh; display: grid; place-items: center; color: var(--grey-600); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
