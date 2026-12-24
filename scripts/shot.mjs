@@ -8,7 +8,7 @@ const [url, out, ...rest] = process.argv.slice(2);
 const opt = (k, d) => (rest.includes(`--${k}`) ? rest[rest.indexOf(`--${k}`) + 1] : d);
 const clicks = rest.flatMap((a, i) => (a === '--click' ? [rest[i + 1]] : []));
 mkdirSync(dirname(out), { recursive: true });
-const browser = await chromium.launch({ channel: 'chromium', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
 try {
   const page = await browser.newPage({ viewport: { width: +opt('w', 1440), height: +opt('h', 900) } });
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log(`[${m.type()}]`, m.text().slice(0, 400)));
