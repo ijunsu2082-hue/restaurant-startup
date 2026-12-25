@@ -1,4 +1,4 @@
-/* Fourtop design tokens. Blue is the brand and the room. Green, red and amber only ever mean table state. */
+/* Housecount design tokens. Blue is the brand and the room. Green, red and amber only ever mean table state. */
 :root {
   --blue: #1f47a6;
   --blue-deep: #142f73;

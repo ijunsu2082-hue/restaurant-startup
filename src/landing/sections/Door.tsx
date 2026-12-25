@@ -49,7 +49,7 @@ export function Door({ sim, playing }: { sim: Sim; playing: boolean }) {
           <div className="l-door-head">
             <h2>Tell the line which table is theirs, and how long it will be</h2>
             <p>
-              When there is a line at the entrance, Fourtop matches each party to the table that fits them and should
+              When there is a line at the entrance, Housecount matches each party to the table that fits them and should
               free up first. Whoever is on the door can quote a wait they can stand behind.
             </p>
           </div>

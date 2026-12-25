@@ -8,7 +8,7 @@ import types
 import numpy as np
 import pytest
 
-from fourtop_vision import detector as det
+from housecount_vision import detector as det
 
 
 class Found:

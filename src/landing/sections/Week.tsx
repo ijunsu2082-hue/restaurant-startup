@@ -37,7 +37,7 @@ export function Week() {
       <div className="l-wrap">
         <h2>{headline(report, found)}</h2>
         <p className="l-week-intro">
-          Fourtop counts every seating, so at the end of the week you can see when the room was full and put the right
+          Housecount counts every seating, so at the end of the week you can see when the room was full and put the right
           number of waiters on. This is a sample week from the demo restaurant.
         </p>
         <div className="l-week-grid">

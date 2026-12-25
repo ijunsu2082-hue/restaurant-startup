@@ -138,7 +138,7 @@ class StateServer:
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
-            server_version = "fourtop"
+            server_version = "housecount"
             sys_version = ""
 
             def do_GET(self):

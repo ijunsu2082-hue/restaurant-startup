@@ -2,8 +2,8 @@ import cv2
 import numpy as np
 import pytest
 
-from fourtop_vision.align import CameraCheck
-from fourtop_vision.geometry import apply
+from housecount_vision.align import CameraCheck
+from housecount_vision.geometry import apply
 from synthetic.render import H, W, Light, Room, shoot
 
 

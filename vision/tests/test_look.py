@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from fourtop_vision.look import Picture, Reference, TableLook, TablePatch, Verdict
+from housecount_vision.look import Picture, Reference, TableLook, TablePatch, Verdict
 from synthetic.render import Light, Room, after_meal, jitter, shoot
 
 SEEDS = [401, 402, 403, 404]

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from fourtop_vision import sources
+from housecount_vision import sources
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -66,6 +66,6 @@ def test_a_failing_stream_prints_no_password(tmp_path):
     cfg.write_text('{"cameras": [{"name": "bar", "source": "rtsp://127.0.0.1:9/s"}], "tables": [{"id": "T1", "seats": 2, "views":'
                    ' [{"camera": "bar", "top": [[0,0],[99,0],[99,99]], "zone": [[0,0],[99,0],[99,99]]}]}]}')
     out = subprocess.run([sys.executable, "track.py", "set-reference", "--config", str(cfg), "--detector", "none"], cwd=ROOT, capture_output=True, text=True,
-                         timeout=60, env={"FOURTOP_RTSP_BAR": "admin:hunter2", "PATH": "/usr/bin:/bin"})
+                         timeout=60, env={"HOUSECOUNT_RTSP_BAR": "admin:hunter2", "PATH": "/usr/bin:/bin"})
     assert out.returncode == 1 and "cannot open rtsp://127.0.0.1:9/s" in out.stderr
     assert "hunter2" not in out.stdout + out.stderr

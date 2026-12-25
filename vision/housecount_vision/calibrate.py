@@ -133,7 +133,7 @@ def ask_table(existing) -> tuple[str, int]:
 
 
 def run_window(frame, cfg_tables, ask=ask_table) -> Sketch | None:
-    sketch, title = Sketch(frame), "Fourtop calibration"
+    sketch, title = Sketch(frame), "Housecount calibration"
     cv2.namedWindow(title, cv2.WINDOW_NORMAL)
     cv2.setMouseCallback(title, lambda e, x, y, *_: sketch.click(x, y) if e == cv2.EVENT_LBUTTONDOWN else None)
     try:

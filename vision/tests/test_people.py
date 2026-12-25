@@ -1,8 +1,8 @@
 import numpy as np
 
-from fourtop_vision.config import Camera, Limits
-from fourtop_vision.people import Seating, torso_match
-from fourtop_vision.tracker import Tracker
+from housecount_vision.config import Camera, Limits
+from housecount_vision.people import Seating, torso_match
+from housecount_vision.tracker import Tracker
 
 ZONE = {"T1": [(100, 100), (400, 100), (400, 400), (100, 400)]}
 SEAT = (150, 150, 230, 330)

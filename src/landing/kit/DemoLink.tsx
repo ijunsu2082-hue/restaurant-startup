@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 
 const loadDemo = () => import('../../demo/DemoPage');
 const preload = () => void loadDemo().catch(() => {});
-const NAME = 'fourtop-stage';
+const NAME = 'housecount-stage';
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 

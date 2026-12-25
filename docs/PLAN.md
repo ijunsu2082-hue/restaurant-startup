@@ -1,6 +1,6 @@
-# Fourtop: build plan
+# Housecount: build plan
 
-Fourtop reads the security cameras a restaurant already has and turns them into a live floor plan.
+Housecount reads the security cameras a restaurant already has and turns them into a live floor plan.
 Green is a free table. Red is a seated table with a running timer. Amber is a table that needs clearing.
 
 - **No waiter in 5 minutes:** an alert names the table.

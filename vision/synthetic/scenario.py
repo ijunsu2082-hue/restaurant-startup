@@ -7,9 +7,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from fourtop_vision.config import Camera, Config, TableConfig, View
-from fourtop_vision.geometry import covered
-from fourtop_vision.look import Picture, Reference
+from housecount_vision.config import Camera, Config, TableConfig, View
+from housecount_vision.geometry import covered
+from housecount_vision.look import Picture, Reference
 
 from .render import H, W, Light, Room, after_meal, jitter, light_trace, shoot
 
@@ -179,7 +179,7 @@ class Boxes:
 
 def prepare(restaurant, scenario, camera="main", frames=6):
     """Calibration: the room and each table's set picture, taken before anything happens."""
-    from fourtop_vision.align import CameraCheck
+    from housecount_vision.align import CameraCheck
 
     w = restaurant.watchers[camera]
     shots = [shoot(scenario.room.static(), scenario.rng, noise=2, quality=75) for _ in range(frames)]
@@ -191,7 +191,7 @@ def prepare(restaurant, scenario, camera="main", frames=6):
 
 def play(scenario, end, dt=0.5, start=0.0, limits=None, lost=lambda t: False, restaurant=None):
     """Runs the whole program over a scenario. Yields (t, restaurant, events)."""
-    from fourtop_vision.pipeline import Restaurant
+    from housecount_vision.pipeline import Restaurant
 
     boxes = Boxes()
     r = restaurant or Restaurant(scenario.config(limits), {"main": boxes})

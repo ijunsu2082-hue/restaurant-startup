@@ -23,8 +23,8 @@ const STEPS = [
     text: 'This is the ordinary picture from a security camera above the main floor. Everything you need is in it, but nobody on a busy shift has time to stand and watch it.',
   },
   {
-    title: 'What Fourtop finds', from: 0.16, to: 0.62, stop: 0.48,
-    text: 'Fourtop picks out the people and the tables in that same picture. When guests sit down, it starts a timer for their table. When a waiter arrives, it notes that too.',
+    title: 'What Housecount finds', from: 0.16, to: 0.62, stop: 0.48,
+    text: 'Housecount picks out the people and the tables in that same picture. When guests sit down, it starts a timer for their table. When a waiter arrives, it notes that too.',
   },
   {
     title: 'What your staff see', from: 0.62, to: 1, stop: 0.95,

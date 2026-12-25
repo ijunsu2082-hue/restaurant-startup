@@ -1,4 +1,4 @@
-"""Runs the real person detector, when its package and weights are here. Set FOURTOP_TEST_PICTURE to a photo with people to check that too."""
+"""Runs the real person detector, when its package and weights are here. Set HOUSECOUNT_TEST_PICTURE to a photo with people to check that too."""
 
 import os
 
@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 import pytest
 
-from fourtop_vision import detector as det
+from housecount_vision import detector as det
 
 pytest.importorskip("rfdetr")
 if not (det.WEIGHTS_DIR / det.WEIGHTS["nano"][1]).exists():
@@ -17,7 +17,7 @@ def test_real_detector():
     d = det.make("rfdetr-nano")
     empty = d.detect(np.full((480, 640, 3), 120, np.uint8), 0.0)
     assert empty.shape == (0, 5)
-    if picture := os.environ.get("FOURTOP_TEST_PICTURE"):
+    if picture := os.environ.get("HOUSECOUNT_TEST_PICTURE"):
         frame = cv2.imread(picture)
         found = d.detect(frame, 0.0)
         assert len(found) and found.dtype == np.float32

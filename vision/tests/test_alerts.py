@@ -2,8 +2,8 @@
 
 from types import SimpleNamespace
 
-from fourtop_vision.alerts import AlertBook
-from fourtop_vision.config import Limits
+from housecount_vision.alerts import AlertBook
+from housecount_vision.config import Limits
 
 
 def table(last_guest):

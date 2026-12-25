@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from fourtop_vision.output import event_line
+from housecount_vision.output import event_line
 from synthetic.render import Light
 from synthetic.scenario import Scenario, play
 
@@ -129,10 +129,10 @@ def test_feed_lost_and_back():
 
 def test_two_cameras_the_clear_view_wins():
     """Camera two is always covered; camera one sees the mess."""
-    from fourtop_vision.look import Verdict
-    from fourtop_vision.people import People
-    from fourtop_vision.pipeline import merge
-    from fourtop_vision.state import Seen
+    from housecount_vision.look import Verdict
+    from housecount_vision.people import People
+    from housecount_vision.pipeline import merge
+    from housecount_vision.state import Seen
 
     a = Seen(People(guests=0), Verdict("differ", 0.95, 100, 3, 0.9))
     b = Seen(People(guests=2, since=5.0, confidence=0.8), Verdict("hidden", 0.2))

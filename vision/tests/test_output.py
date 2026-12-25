@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from fourtop_vision.config import Config, Camera, TableConfig, View
-from fourtop_vision.look import Verdict
-from fourtop_vision.output import EventLog, StateServer, table_lines
-from fourtop_vision.people import People
-from fourtop_vision.pipeline import Restaurant
-from fourtop_vision.state import Seen
+from housecount_vision.config import Config, Camera, TableConfig, View
+from housecount_vision.look import Verdict
+from housecount_vision.output import EventLog, StateServer, table_lines
+from housecount_vision.people import People
+from housecount_vision.pipeline import Restaurant
+from housecount_vision.state import Seen
 
 TYPES = Path(__file__).resolve().parents[2] / "src" / "sim" / "types.ts"
 BOX = [[0, 0], [100, 0], [100, 100], [0, 100]]

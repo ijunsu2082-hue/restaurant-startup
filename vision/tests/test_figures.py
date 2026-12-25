@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 
 import track
-from fourtop_vision import config as conf
-from fourtop_vision.pipeline import without_figures
+from housecount_vision import config as conf
+from housecount_vision.pipeline import without_figures
 
 STATUE = [100, 50, 160, 250]
 
