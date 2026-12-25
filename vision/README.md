@@ -4,8 +4,8 @@ A Python program that watches a restaurant camera and works out the state of eac
 waiting for a waiter, seated and served, or needs clearing. It raises three alerts: no waiter after 5 minutes,
 table not cleared after 60 seconds, and table ready.
 
-It has been tested on computer-drawn pictures only. It has not yet been run on real footage, and the model that
-finds people has not been run at all. See "What has been tested" before you rely on it.
+It has been tested on computer-drawn services and, with the real person detector, on a few real photos and clips.
+**It has not yet watched a real service from a fixed camera.** See "What has been tested" before you rely on it.
 
 ## How it tells a laid table from a dirty one
 
@@ -69,7 +69,15 @@ python track.py set-reference
 
 Run it again for a lunch layout, a dinner layout or evening light. Up to 8 pictures are kept for each table.
 
-**3. Track.**
+**3. Statues, mannequins and posters.** The detector takes lifelike figures for people, and a statue beside a table
+would look like a guest nobody serves. If you have any in view, empty the room and run this once. It prints what it
+will ignore:
+
+```sh
+python track.py ignore-figures
+```
+
+**4. Track.**
 
 ```sh
 python track.py run
@@ -194,15 +202,28 @@ unused):
 None wrong out of 36 is a small sample. It fits a true rate anywhere from 0 to about 8% of tables. Without a uniform
 sample the 3 parties that were missed all left within about 2 minutes.
 
-Speed without the people detector: about 100 pictures a second for 3 tables on an Apple M1. The speed with the
-detector has not been measured.
+Speed on an Apple M1: about 100 pictures a second for 3 tables without the person detector, and about 12 with it. The
+tracker needs 4 a second.
+
+**Real pictures** (openly licensed, from Wikimedia Commons, not included here):
+
+- **People.** The real detector (RF-DETR Nano) found diners in three clips, including a dark and crowded dining room
+  where many boxes were partly hidden and less certain. In six photos of empty dining rooms it saw nobody. It took a
+  lifelike pirate statue for a person with 84% confidence, which is why `ignore-figures` exists.
+- **Laid tables.** Six real tables, five of them laid with plates, glasses, cutlery or napkins, with light, noise and
+  small camera knocks added by computer: 139 of 144 looks matched the set picture, 2 were unsure and 3 were wrong. With
+  the things on the table moved, or real food pasted on, 144 of 144 looks no longer matched.
+- **All of it together.** A video assembled from a real photo of a laid table, a real person and real food went free,
+  seated, needs clearing and free again, in the right order.
+
+The changes to those tables were made by computer. No real table has yet been filmed being laid, used and cleared.
 
 ## Limits
 
-- **Real footage.** Every number above comes from drawn pictures. Real tables have reflections, creased cloths, menus,
+- **Real footage.** Most numbers above come from drawn pictures. Real tables have reflections, creased cloths, menus,
   phones and bags. Expect to adjust the limits in `LookLimits` after the first recordings.
-- **The people detector.** The code that calls RF-DETR follows its 1.14.0 documentation and is tested against a
-  stand-in. The boxes in all tests come from the script, with some misses and jitter added.
+- **The people detector.** In the drawn services the boxes come from the script, with some misses and jitter added.
+  How often the real detector misses seated guests over a whole evening is not known.
 - **Steep ceiling cameras.** The model learned from ordinary photos, so it may miss people seen from straight above.
 - **Same colour on same colour.** A white napkin on a white plate, or white plates taken off a white cloth, leaves
   little to see.

@@ -46,6 +46,7 @@ class Camera:
     frame_size: tuple[int, int] | None = None  # the picture size the polygons were drawn on
     staff_colors: list = field(default_factory=list)  # uniform colours, [blue, green, red]
     exits: list = field(default_factory=list)  # polygons over the doors guests leave through
+    figures: list = field(default_factory=list)  # boxes of statues, mannequins and posters the detector takes for people
     credentials_env: str | None = None  # defaults to FOURTOP_RTSP_<NAME>
 
     @property
@@ -156,6 +157,9 @@ def parse(raw: dict, path=None) -> Config:
             raise ConfigError(f"camera {c.name}: take the user name and password out of the address and put them in the environment variable {c.env_name} as user:password")
         for n, p in enumerate(c.exits):
             _polygon(p, f"camera {c.name}, exit {n + 1}")
+        for n, b in enumerate(c.figures):
+            if not (isinstance(b, (list, tuple)) and len(b) == 4 and all(isinstance(v, (int, float)) for v in b) and b[0] < b[2] and b[1] < b[3]):
+                raise ConfigError(f"camera {c.name}, figure {n + 1} should be a box like [x1, y1, x2, y2]")
     tables = []
     for n, t in enumerate(raw.get("tables") or []):
         where = f"table {t.get('id', n + 1) if isinstance(t, dict) else n + 1}"

@@ -23,7 +23,8 @@ The real camera program is separate, in [`vision/`](vision/README.md). It is a P
 a video file or a security camera stream, works out the state of each table and raises the same alerts.
 A table laid with plates and glasses counts as clean: each table is compared with a saved picture of itself set for
 service, and it can only need clearing after guests have sat there and left.
-**It has been tested on computer-drawn video only, not on real footage.** It is not connected to the website yet.
+**It has been tested on computer-drawn video and a few real photos and clips, not on a real service.** It is not
+connected to the website yet.
 
 ## Run the website
 

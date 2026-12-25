@@ -23,6 +23,17 @@ def scaled(polygon, camera: Camera, frame_shape):
     return np.float32(polygon) * [frame_shape[1] / camera.frame_size[0], frame_shape[0] / camera.frame_size[1]]
 
 
+def without_figures(boxes, figures, least=0.6):
+    """Drops boxes that sit right on a statue or mannequin. Somebody standing next to one has a different box."""
+    if not len(boxes) or not len(figures):
+        return boxes
+    f, b = np.float32(figures)[None], boxes[:, None]
+    side = np.clip(np.minimum(b[..., 2:4], f[..., 2:4]) - np.maximum(b[..., :2], f[..., :2]), 0, None)
+    both = side[..., 0] * side[..., 1]
+    area = lambda r: (r[..., 2] - r[..., 0]) * (r[..., 3] - r[..., 1])
+    return boxes[(both / (area(b) + area(f) - both)).max(1) < least]
+
+
 class CameraWatcher:
     """Everything known through one camera."""
 
@@ -58,6 +69,7 @@ class CameraWatcher:
             self.top_px[t.id] = float(look.patch.mask.sum() / look.patch.scale**2)
         cam = Camera(self.camera.name, self.camera.source, None, self.camera.staff_colors, [scaled(e, self.camera, frame.shape) for e in self.camera.exits])
         self.seating = Seating(cam, zones, self.cfg.limits)
+        self.figures = [scaled([b[:2], b[2:]], self.camera, frame.shape).ravel() for b in self.camera.figures]
         if self.check is None:
             scene = load_scene(self.cfg, self.camera.name, (frame.shape[1], frame.shape[0]))
             self.check = CameraCheck(scene) if scene is not None else None
@@ -81,7 +93,7 @@ class CameraWatcher:
             health = "camera-moved" if self.shift.kind == "moved" else "no-picture"
             return {i.id: Seen(People(), None, health) for i, _ in self.tables}
         M = self.shift.matrix
-        self.boxes = np.asarray(self.detector.detect(frame, t)).reshape(-1, 5)
+        self.boxes = without_figures(np.asarray(self.detector.detect(frame, t)).reshape(-1, 5), self.figures)
         self.tracks = self.tracker.update(self.boxes, t)
         lights = [look.light for look in self.looks.values() if look.light is not None]
         light = np.median(lights, axis=0) if lights else None

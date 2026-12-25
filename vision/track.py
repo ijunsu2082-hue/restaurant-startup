@@ -112,6 +112,21 @@ def cmd_set_reference(a):
             print(f"{t.id}: saved {store.save_reference(cfg, c.name, t.id, pic, 'cleared' if a.cleared else 'set', a.replace)}")
 
 
+def cmd_ignore_figures(a):
+    cfg = conf.load(a.config)
+    finder = det.make(a.detector, a.threshold, a.device)
+    for c in cfg.cameras:
+        if a.camera and c.name != a.camera:
+            continue
+        frame = read_still(a.picture)[0] if a.picture else sources.grab(c.address())[0]
+        w, h = c.frame_size or (frame.shape[1], frame.shape[0])
+        size = [w / frame.shape[1], h / frame.shape[0]] * 2
+        c.figures = [[round(float(v)) for v in b[:4] * size] for b in finder.detect(frame, 0.0)]
+        print(f"Camera {c.name}: {len(c.figures)} figures to ignore {c.figures or ''}")
+    cfg.save(a.config)
+    print("If a real person was in the picture, run this again with the room empty.")
+
+
 def cmd_get_weights(a):
     _, name, url, _, size = det.WEIGHTS[a.size]
     print(f"{name}\n  from    {url}\n  size    {size / 1e6:.0f} MB\n  licence Apache-2.0 (Roboflow RF-DETR)\n  into    {det.WEIGHTS_DIR}")
@@ -328,6 +343,12 @@ def main(argv=None) -> int:
     s.add_argument("--picture", help="use this picture or video instead of opening the camera")
     s.add_argument("--cleared", action="store_true", help="save the wiped, not yet set look instead (optional)")
     s.add_argument("--replace", action="store_true", help="forget earlier pictures of these tables")
+    model_options(s)
+
+    s = add("ignore-figures", cmd_ignore_figures, "With the room empty: remember statues, mannequins and posters that look like people.")
+    s.add_argument("--camera")
+    s.add_argument("--picture", help="use this picture or video instead of opening the camera")
+    s.add_argument("--threshold", type=float, default=0.3)
     model_options(s)
 
     s = add("run", cmd_run, "Track live.")

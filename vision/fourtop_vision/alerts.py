@@ -8,6 +8,7 @@ from .config import Limits
 from .state import TableMachine, ago
 
 MAX_ALERTS = 40
+SEEN_LATELY_S = 20
 
 
 @dataclass
@@ -51,6 +52,9 @@ class AlertBook:
             if kind in wanted and now is None:
                 # While the camera is out, somebody may have come already: raise nothing new.
                 if m.health != "ok" or (kind == "table-ready" and self._ready_done.get(m.id) == m.ready_since):
+                    continue
+                # They may have left already. If they are only hidden, the alert comes when they are seen again.
+                if kind == "no-waiter" and m.last_guest is not None and t - m.last_guest > SEEN_LATELY_S:
                     continue
                 if kind == "table-ready":
                     self._ready_done[m.id] = m.ready_since

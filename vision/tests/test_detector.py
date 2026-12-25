@@ -1,4 +1,4 @@
-"""The model adapter against a stand-in for rfdetr. The real model is not run here."""
+"""The model adapter against a stand-in for rfdetr. test_real_model.py runs the real one."""
 
 import hashlib
 import io
@@ -26,6 +26,10 @@ def fake(monkeypatch, tmp_path):
         def __init__(self, **options):
             made["options"] = options
 
+        def inference(self, compile=True):
+            made["compile"] = compile
+            return self
+
         def predict(self, images, threshold=0.5, include_source_image=True):
             made.update(image=images, threshold=threshold)
             return Found()
@@ -43,7 +47,7 @@ def test_adapter(fake):
     boxes = d.detect(frame, 0.0)
     assert boxes.tolist() == [pytest.approx([10, 20, 60, 200, 0.91])]
     assert made["image"][0, 0].tolist() == [0, 0, 200], "the model wants RGB"
-    assert made["threshold"] == 0.3
+    assert made["threshold"] == 0.3 and made["compile"] is False
     assert made["options"] == {"pretrain_weights": str(folder / "rf-detr-nano.pth"), "device": "cpu"}
 
 
