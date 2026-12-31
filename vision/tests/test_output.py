@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from housecount_vision.config import Config, Camera, TableConfig, View
-from housecount_vision.look import Verdict
-from housecount_vision.output import EventLog, StateServer, table_lines
-from housecount_vision.people import People
-from housecount_vision.pipeline import Restaurant
-from housecount_vision.state import Seen
+from seatsync_vision.config import Config, Camera, TableConfig, View
+from seatsync_vision.look import Verdict
+from seatsync_vision.output import EventLog, StateServer, table_lines
+from seatsync_vision.people import People
+from seatsync_vision.pipeline import Restaurant
+from seatsync_vision.state import Seen
 
 TYPES = Path(__file__).resolve().parents[2] / "src" / "sim" / "types.ts"
 BOX = [[0, 0], [100, 0], [100, 100], [0, 100]]

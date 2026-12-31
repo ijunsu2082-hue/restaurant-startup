@@ -2,8 +2,8 @@
 
 from types import SimpleNamespace
 
-from housecount_vision.alerts import AlertBook
-from housecount_vision.config import Limits
+from seatsync_vision.alerts import AlertBook
+from seatsync_vision.config import Limits
 
 
 def table(last_guest):

@@ -71,7 +71,7 @@ export function Evening() {
               <h2>An alert at the two points a table gets forgotten</h2>
               <p>
                 This is Table 7 on an ordinary evening. It needs you twice: a few minutes after the guests sit down,
-                and right after they leave. The rest of the time Housecount keeps quiet.
+                and right after they leave. The rest of the time SeatSync keeps quiet.
               </p>
             </div>
             {!still && (

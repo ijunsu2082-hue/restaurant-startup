@@ -2,8 +2,8 @@ import cv2
 import numpy as np
 import pytest
 
-from housecount_vision.align import CameraCheck
-from housecount_vision.geometry import apply
+from seatsync_vision.align import CameraCheck
+from seatsync_vision.geometry import apply
 from synthetic.render import H, W, Light, Room, shoot
 
 

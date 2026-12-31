@@ -11,7 +11,7 @@ export function Logo({ size = 26, className }: { size?: number; className?: stri
         </g>
       </svg>
       <span style={{ fontWeight: 720, fontStretch: '112%', letterSpacing: '-0.02em', fontSize: size * 0.78, lineHeight: 1 }}>
-        Housecount
+        SeatSync
       </span>
     </span>
   );

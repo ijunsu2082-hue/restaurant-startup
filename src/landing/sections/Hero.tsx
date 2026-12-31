@@ -55,7 +55,7 @@ export function Hero({ sim, playing, onPlaying, onSettled }: HeroProps & { onSet
       <motion.div className="l-hero-text" style={{ y: textY }}>
         <Title />
         <p>
-          Housecount reads your security cameras and keeps a floor plan up to date. Staff can see which tables are free,
+          SeatSync reads your security cameras and keeps a floor plan up to date. Staff can see which tables are free,
           who has sat 5 minutes without a waiter, and what needs clearing.
         </p>
         <div className="l-actions">

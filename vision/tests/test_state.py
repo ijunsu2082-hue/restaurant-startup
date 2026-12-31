@@ -1,10 +1,10 @@
 """The state machine on its own, stepped with made-up time."""
 
-from housecount_vision.alerts import AlertBook
-from housecount_vision.config import Limits
-from housecount_vision.look import Verdict
-from housecount_vision.people import People
-from housecount_vision.state import Seen, TableMachine
+from seatsync_vision.alerts import AlertBook
+from seatsync_vision.config import Limits
+from seatsync_vision.look import Verdict
+from seatsync_vision.people import People
+from seatsync_vision.state import Seen, TableMachine
 
 MATCH, DIFFER = Verdict("match", 1, 0, 0, 0.95, closeness=1.0), Verdict("differ", 1, 200, 3, 0.9)
 CLEARED, UNSURE, HIDDEN = Verdict("cleared", 1, 200, 3, 0.9), Verdict("unsure", 1, 12, 1, 0.4), Verdict("hidden", 0.3)

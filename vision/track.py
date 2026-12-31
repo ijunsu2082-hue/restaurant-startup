@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Housecount camera tracker. See README.md, or run: python track.py --help"""
+"""SeatSync camera tracker. See README.md, or run: python track.py --help"""
 
 from __future__ import annotations
 
@@ -13,14 +13,14 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from housecount_vision import config as conf
-from housecount_vision import detector as det
-from housecount_vision import sources, store
-from housecount_vision.align import CameraCheck
-from housecount_vision.calibrate import run_window
-from housecount_vision.look import Picture, TablePatch
-from housecount_vision.output import Console, EventLog, StateServer, annotate, table_lines
-from housecount_vision.pipeline import Restaurant, scaled
+from seatsync_vision import config as conf
+from seatsync_vision import detector as det
+from seatsync_vision import sources, store
+from seatsync_vision.align import CameraCheck
+from seatsync_vision.calibrate import run_window
+from seatsync_vision.look import Picture, TablePatch
+from seatsync_vision.output import Console, EventLog, StateServer, annotate, table_lines
+from seatsync_vision.pipeline import Restaurant, scaled
 
 
 class Stop(Exception):
@@ -237,7 +237,7 @@ def cmd_run(a):
             if a.window:
                 for name, frame in frames.items():
                     if frame is not None:
-                        cv2.imshow(f"Housecount {name}", annotate(frame, r, name))
+                        cv2.imshow(f"SeatSync {name}", annotate(frame, r, name))
                 if cv2.waitKey(1) & 0xFF in (ord("q"), 27):
                     break
             if t >= next_save:

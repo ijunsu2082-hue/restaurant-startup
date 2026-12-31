@@ -13,7 +13,7 @@ from concurrent.futures import ProcessPoolExecutor
 import cv2
 import numpy as np
 
-from housecount_vision.look import Picture, Reference, TableLook, TablePatch
+from seatsync_vision.look import Picture, Reference, TableLook, TablePatch
 
 from .render import Light, Room, after_meal, jitter, light_trace, shoot
 

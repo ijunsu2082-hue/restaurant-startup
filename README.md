@@ -1,14 +1,12 @@
-# Housecount
+# SeatSync
 
-Housecount turns the security cameras a restaurant already has into a live floor plan.
+SeatSync turns the security cameras a restaurant already has into a live floor plan.
 
 - **Green** is a free table. **Red** is a seated table with a running timer. **Amber** needs clearing.
 - Guests seated for 5 minutes with no waiter raise an alert that names the table.
 - A table that guests have left and nobody has cleared raises another.
 - When there is a line at the door, each party is matched to the table expected to free up first.
 - At the end of the week, managers see peak hours and how many waiters each hour needs.
-
-"House count" is what restaurants and theatres call the number of guests in the room.
 
 ## What is here
 

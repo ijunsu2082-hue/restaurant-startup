@@ -362,8 +362,8 @@
 .l-page .l-footer p { font-size: 0.9375rem; color: #d5dff7; }
 
 /* Into the demo: the picture grows into the demo's stage while the pages cross over */
-::view-transition-group(housecount-stage) { animation-duration: 0.75s; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
-::view-transition-old(housecount-stage), ::view-transition-new(housecount-stage) { height: 100%; object-fit: cover; animation-duration: 0.6s; }
+::view-transition-group(seatsync-stage) { animation-duration: 0.75s; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+::view-transition-old(seatsync-stage), ::view-transition-new(seatsync-stage) { height: 100%; object-fit: cover; animation-duration: 0.6s; }
 /* The old page clears before the new one shows, so the two headers are never read through each other. */
 html[data-leaving]::view-transition { background: var(--blue-deep); }
 html[data-leaving]::view-transition-old(root) { animation-duration: 0.18s; }

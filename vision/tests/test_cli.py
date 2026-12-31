@@ -13,8 +13,8 @@ import numpy as np
 import pytest
 
 import track
-from housecount_vision import config as conf
-from housecount_vision.calibrate import Sketch, suggest_zone
+from seatsync_vision import config as conf
+from seatsync_vision.calibrate import Sketch, suggest_zone
 from synthetic.render import H, W, shoot
 from synthetic.scenario import Scenario
 
@@ -103,7 +103,7 @@ def test_check_and_mistakes(shop, capsys, tmp_path):
         (["replay", "x.mp4", "--config", str(shop / "r.json"), "--detector", "yolo"], "unknown detector"),
         (["mark-clean", "T9", "--config", str(shop / "r.json")], "no table T9"),
         (["set-reference", "T9", "--config", str(shop / "r.json")], "no table T9"),
-        (["calibrate", "--config", str(tmp_path / "n.json"), "--source", "rtsp://a:hunter2@h/s"], "HOUSECOUNT_RTSP_MAIN"),
+        (["calibrate", "--config", str(tmp_path / "n.json"), "--source", "rtsp://a:hunter2@h/s"], "SEATSYNC_RTSP_MAIN"),
     ):
         assert track.main(args) == 1
         err = capsys.readouterr().err

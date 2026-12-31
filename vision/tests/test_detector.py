@@ -8,7 +8,7 @@ import types
 import numpy as np
 import pytest
 
-from housecount_vision import detector as det
+from seatsync_vision import detector as det
 
 
 class Found:

@@ -14,7 +14,7 @@ export const TopBar = memo(function TopBar({ sim, tab, onReset }: { sim: Sim; ta
   const open = state.alerts.filter((a) => a.resolvedAt === null).length;
   return (
     <header className="d-top">
-      <Link to="/" className="d-home" aria-label="Housecount, back to the home page"><Logo size={24} /></Link>
+      <Link to="/" className="d-home" aria-label="SeatSync, back to the home page"><Logo size={24} /></Link>
       <nav className="d-tabs" aria-label="Demo">
         <Link to="/demo" replace aria-current={tab === 'live' ? 'page' : undefined}>
           Live floor

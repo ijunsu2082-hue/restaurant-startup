@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from housecount_vision import config as conf
+from seatsync_vision import config as conf
 
 GOOD = {
     "cameras": [{"name": "bar", "source": "rtsp://10.0.0.5:554/stream1", "frame_size": [1280, 720]}],
@@ -43,11 +43,11 @@ def test_mistakes_are_explained(raw, words):
 def test_password_is_refused_in_the_file_and_not_repeated():
     with pytest.raises(conf.ConfigError) as e:
         conf.parse(broken(cameras=[{"name": "bar", "source": "rtsp://admin:hunter2@10.0.0.5/s"}]))
-    assert "hunter2" not in str(e.value) and "HOUSECOUNT_RTSP_BAR" in str(e.value)
+    assert "hunter2" not in str(e.value) and "SEATSYNC_RTSP_BAR" in str(e.value)
 
 
 def test_password_comes_from_the_environment(monkeypatch, tmp_path):
-    monkeypatch.setenv("HOUSECOUNT_RTSP_BAR", "admin:p@ss:word/1")
+    monkeypatch.setenv("SEATSYNC_RTSP_BAR", "admin:p@ss:word/1")
     cfg = conf.parse(GOOD)
     assert cfg.cameras[0].address() == "rtsp://admin:p%40ss%3Aword%2F1@10.0.0.5:554/stream1"
     cfg.save(tmp_path / "r.json")

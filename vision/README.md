@@ -1,4 +1,4 @@
-# Housecount camera tracker
+# SeatSync camera tracker
 
 A Python program that watches a restaurant camera and works out the state of each table: free, seated and
 waiting for a waiter, seated and served, or needs clearing. It raises three alerts: no waiter after 5 minutes,
@@ -91,7 +91,7 @@ Never put the password in the config. The program refuses it. Put it in an envir
 camera. It is not printed or saved.
 
 ```sh
-export HOUSECOUNT_RTSP_MAIN='user:password'
+export SEATSYNC_RTSP_MAIN='user:password'
 python track.py calibrate --camera main --source rtsp://192.168.1.20:554/stream1
 ```
 
@@ -158,7 +158,7 @@ recognition and nobody is identified.
 ```
 
 Colours are blue, green, red. If a table is much larger or smaller than usual for its seats, add `"area_m2"`.
-All limits and their defaults are in `housecount_vision/config.py`.
+All limits and their defaults are in `seatsync_vision/config.py`.
 
 ## What has been tested
 

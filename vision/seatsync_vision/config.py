@@ -47,11 +47,11 @@ class Camera:
     staff_colors: list = field(default_factory=list)  # uniform colours, [blue, green, red]
     exits: list = field(default_factory=list)  # polygons over the doors guests leave through
     figures: list = field(default_factory=list)  # boxes of statues, mannequins and posters the detector takes for people
-    credentials_env: str | None = None  # defaults to HOUSECOUNT_RTSP_<NAME>
+    credentials_env: str | None = None  # defaults to SEATSYNC_RTSP_<NAME>
 
     @property
     def env_name(self) -> str:
-        return self.credentials_env or "HOUSECOUNT_RTSP_" + re.sub(r"\W+", "_", self.name).upper()
+        return self.credentials_env or "SEATSYNC_RTSP_" + re.sub(r"\W+", "_", self.name).upper()
 
     def address(self):
         """What to open. Adds "user:password" from the environment to an RTSP address."""

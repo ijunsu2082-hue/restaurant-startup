@@ -56,7 +56,7 @@ function reachedAt(camera: CameraDef, x: number, z: number): number {
 
 const STEPS = [
   { title: 'Check the camera views', text: 'Go through the pictures your security cameras give you today and see which tables are in them.' },
-  { title: 'Draw the tables once', text: 'Mark each table on the picture and give it the number your staff already use. Then lay the tables and save a picture of each one set for service, so Housecount knows what ready looks like.' },
+  { title: 'Draw the tables once', text: 'Mark each table on the picture and give it the number your staff already use. Then lay the tables and save a picture of each one set for service, so SeatSync knows what ready looks like.' },
   { title: 'Choose who gets alerts, and when', text: 'Five minutes without a waiter is where we start. Pick the number that suits your room, and who should hear about it.' },
   { title: 'Run it during service', text: 'Keep the floor plan open at the host stand or the pass. At the end of the week, look at the hours before you write the next rota.' },
 ];
@@ -83,7 +83,7 @@ export function Cameras() {
           <div className="l-cover">
             <h3>When you do need another camera</h3>
             <p>
-              Housecount can only follow a table that a camera can see. Switch the cameras in our demo restaurant on and off
+              SeatSync can only follow a table that a camera can see. Switch the cameras in our demo restaurant on and off
               to see which tables drop out.
             </p>
             <div className="l-cover-switches" role="group" aria-label="Cameras in the demo restaurant">
@@ -107,7 +107,7 @@ function list(items: string[]): string {
 }
 
 function result(hidden: string[], cameras: number) {
-  if (cameras === 0) return <><b>All cameras are off.</b> Housecount has nothing to read.</>;
+  if (cameras === 0) return <><b>All cameras are off.</b> SeatSync has nothing to read.</>;
   if (hidden.length === 0) return <><b>All {TABLES.length} tables are in view.</b> No extra camera needed.</>;
   return (
     <>

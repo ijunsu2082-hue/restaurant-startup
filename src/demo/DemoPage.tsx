@@ -46,7 +46,7 @@ export default function DemoPage() {
 
   useEffect(() => {
     const before = document.title;
-    document.title = tab === 'week' ? 'This week, Housecount demo' : 'Live floor, Housecount demo';
+    document.title = tab === 'week' ? 'This week, SeatSync demo' : 'Live floor, SeatSync demo';
     return () => {
       document.title = before;
     };

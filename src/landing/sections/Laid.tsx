@@ -26,7 +26,7 @@ export function Laid() {
           <h2>A laid table counts as free</h2>
           <p>
             Your plates, glasses and napkins can stay out all day. You save one picture of each table set for service,
-            and Housecount compares the table with its own picture. It only asks for a clear after guests have sat there
+            and SeatSync compares the table with its own picture. It only asks for a clear after guests have sat there
             and left, and the table no longer looks like its picture.
           </p>
         </div>
