@@ -9,6 +9,9 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from urllib.parse import quote, urlsplit, urlunsplit
 
+import cv2
+import numpy as np
+
 
 class ConfigError(ValueError):
     pass
@@ -37,6 +40,10 @@ class Limits:
     ready_alert_s: float = 600  # a "table is ready" note clears itself after this
     typical_stay_s: float = 3000  # only for freeIn, until real stays have been seen
     typical_clean_s: float = 240
+    line_settle_s: float = 12  # standing in the door area this long is waiting, not walking through
+    line_gone_s: float = 25  # nobody of a party seen in the line for this long: they left it
+    guests_per_waiter: float = 14  # for the weekly report
+    min_waiters: float = 2
 
 
 @dataclass
@@ -46,6 +53,7 @@ class Camera:
     frame_size: tuple[int, int] | None = None  # the picture size the polygons were drawn on
     staff_colors: list = field(default_factory=list)  # uniform colours, [blue, green, red]
     exits: list = field(default_factory=list)  # polygons over the doors guests leave through
+    lines: list = field(default_factory=list)  # polygons on the floor where people wait for a table
     figures: list = field(default_factory=list)  # boxes of statues, mannequins and posters the detector takes for people
     credentials_env: str | None = None  # defaults to SEATSYNC_RTSP_<NAME>
 
@@ -114,6 +122,17 @@ class Config:
         write_atomic(path, json.dumps(raw, indent=2))
 
 
+def line_over_tables(cfg: Config) -> list[str]:
+    """Tables whose seats share floor with a door line on the same camera: a guest there could count as waiting."""
+    out = []
+    for c in cfg.cameras:
+        for t, v in cfg.tables_in(c.name):
+            zone = cv2.convexHull(np.float32(v.zone))
+            if any(cv2.intersectConvexConvex(zone, cv2.convexHull(np.float32(a)))[0] > 0.02 * cv2.contourArea(zone) for a in c.lines):
+                out.append(t.id)
+    return sorted(set(out))
+
+
 def write_atomic(path, text: str):
     path = Path(path)
     tmp = path.with_name(path.name + ".tmp")
@@ -157,6 +176,8 @@ def parse(raw: dict, path=None) -> Config:
             raise ConfigError(f"camera {c.name}: take the user name and password out of the address and put them in the environment variable {c.env_name} as user:password")
         for n, p in enumerate(c.exits):
             _polygon(p, f"camera {c.name}, exit {n + 1}")
+        for n, p in enumerate(c.lines):
+            _polygon(p, f"camera {c.name}, door line {n + 1}")
         for n, b in enumerate(c.figures):
             if not (isinstance(b, (list, tuple)) and len(b) == 4 and all(isinstance(v, (int, float)) for v in b) and b[0] < b[2] and b[1] < b[3]):
                 raise ConfigError(f"camera {c.name}, figure {n + 1} should be a box like [x1, y1, x2, y2]")

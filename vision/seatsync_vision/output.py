@@ -1,13 +1,11 @@
-"""Console, event file, drawn-on picture and the read-only state address."""
+"""Console, event file and drawn-on picture."""
 
 from __future__ import annotations
 
 import json
 import sys
-import threading
 import time
 from datetime import datetime
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import cv2
@@ -38,6 +36,9 @@ def table_lines(r: Restaurant, color=False) -> list[str]:
         if color:
             word = ANSI[m.status] + word + "\033[0m"
         lines.append(f"{m.id:8}{word}{clock_text(s['timer']) if s['timer'] else '-':>8}  {m.confidence:>4.0%}   {m.reason}")
+    for q in r.queue:
+        table = f"next: {q['suggestedTableId']} in about {clock_text(q['suggestedIn'])}" if q["suggestedTableId"] and q["suggestedIn"] else f"now: {q['suggestedTableId']}" if q["suggestedTableId"] else "no table is large enough"
+        lines.append(f"  Door: party of {q['size']}, waiting {clock_text(q['waited'])}, {table}")
     for a in r.book.alerts:
         if a.resolvedAt is None:
             lines.append(f"  ! {a.title}. {a.detail}.")
@@ -50,6 +51,14 @@ def event_line(e: dict) -> str:
         return f"[{at}] {e['table']}: {e['from']} -> {e['status']} ({e['confidence']:.0%}) {e['reason']}"
     if e["event"] == "health":
         return f"[{at}] {e['table']}: {e['reason'] if e['health'] != 'ok' else 'camera is back'}"
+    if e["event"] == "party":
+        met = "no waiter seen" if e["waited"] is None else f"waiter after {clock_text(e['waited'])}"
+        return f"[{at}] {e['table']}: party of {e['size']} stayed {clock_text(e['stayed'])}, {met}"
+    if e["event"] == "clean":
+        return f"[{at}] {e['table']}: cleared and set in {clock_text(e['took'])}"
+    if e["event"] == "line":
+        where = f"seated at {e['table']}" if e["table"] else "not seen at a table"
+        return f"[{at}] door: party of {e['size']} waited {clock_text(e['waited'])}, {where}"
     return f"[{at}] {'ALERT' if e['event'] == 'alert-raised' else 'alert over'}: {e['title']}"
 
 
@@ -126,57 +135,3 @@ def annotate(frame, r: Restaurant, camera: str):
     if w.shift.kind != "ok":
         _label(out, {"moved": "Camera moved, recalibrate", "blank": "No picture"}.get(w.shift.kind, ""), 8, 24, (60, 60, 60)) if w.shift.kind in ("moved", "blank") else None
     return out
-
-
-class StateServer:
-    """GET /state on 127.0.0.1 only. Nothing can be changed through it."""
-
-    LOCAL = ("127.0.0.1", "localhost", "[::1]")
-
-    def __init__(self, port: int):
-        self._body = b"{}"
-        outer = self
-
-        class Handler(BaseHTTPRequestHandler):
-            server_version = "seatsync"
-            sys_version = ""
-
-            def do_GET(self):
-                host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
-                if host not in outer.LOCAL:  # a web page must not reach this through a made-up domain
-                    return self._send(403, b'{"error":"local use only"}')
-                if self.path.split("?")[0] != "/state":
-                    return self._send(404, b'{"error":"try /state"}')
-                self._send(200, outer._body)
-
-            def _refuse(self):
-                self._send(405, b'{"error":"read only"}')
-
-            do_POST = do_PUT = do_DELETE = do_PATCH = _refuse
-
-            def _send(self, code, body):
-                self.send_response(code)
-                self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(body)))
-                self.send_header("Cache-Control", "no-store")
-                origin = self.headers.get("Origin") or ""
-                if origin.split("://")[-1].rsplit(":", 1)[0] in outer.LOCAL:
-                    self.send_header("Access-Control-Allow-Origin", origin)
-                    self.send_header("Vary", "Origin")
-                self.end_headers()
-                self.wfile.write(body)
-
-            def log_message(self, *args):
-                pass
-
-        self.http = ThreadingHTTPServer(("127.0.0.1", port), Handler)
-        self.http.daemon_threads = True
-        self.port = self.http.server_address[1]
-        threading.Thread(target=self.http.serve_forever, daemon=True).start()
-
-    def publish(self, state: dict):
-        self._body = json.dumps(state).encode()
-
-    def close(self):
-        self.http.shutdown()
-        self.http.server_close()

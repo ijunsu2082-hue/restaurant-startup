@@ -29,18 +29,20 @@ class Sketch:
         self.frame = frame
         self.size = (frame.shape[1], frame.shape[0])
         self.points: list = []
-        self.stage = "top"  # top, zone, uniform, exit
+        self.stage = "top"  # top, zone, uniform, exit, line
         self.top: list | None = None
         self.zone: list | None = None
         self.tables: list[tuple[str, list, list]] = []
         self.colors: list = []
         self.exits: list = []
+        self.lines: list = []
 
     PROMPTS = {
-        "top": "Click around the table TOP, then Enter.  U: uniform  E: exit door  S: save and finish  Esc: give up",
+        "top": "Click around the table TOP, then Enter.  U: uniform  E: exit door  L: line at the door  S: save and finish  Esc: give up",
         "zone": "Enter: keep this seating zone, or click your own around the chairs and then Enter",
         "uniform": "Click on a uniform (shirt or apron) of someone at work.  Enter: back",
         "exit": "Click around the door guests leave through, then Enter",
+        "line": "Click around the FLOOR where people wait for a table, then Enter. Leave out the host's own place",
     }
 
     def click(self, x, y):
@@ -56,8 +58,8 @@ class Sketch:
             self.points.pop()
         elif k in ENTER:
             return self._finish()
-        elif self.stage == "top" and not self.points and k in (ord("u"), ord("e")):
-            self.stage = "uniform" if k == ord("u") else "exit"
+        elif self.stage == "top" and not self.points and k in (ord("u"), ord("e"), ord("l")):
+            self.stage = {ord("u"): "uniform", ord("e"): "exit", ord("l"): "line"}[k]
         elif self.stage == "top" and k == ord("s"):
             return "save"
         elif k == ESC:
@@ -75,9 +77,9 @@ class Sketch:
                 self.zone = self.points
             self.points, self.stage = [], "top"
             return "name"
-        elif self.stage == "exit":
+        elif self.stage in ("exit", "line"):
             if len(self.points) >= 3:
-                self.exits.append(self.points)
+                (self.exits if self.stage == "exit" else self.lines).append(self.points)
             self.points, self.stage = [], "top"
         return None
 
@@ -97,6 +99,8 @@ class Sketch:
             cv2.polylines(out, [np.int32(self.top)], True, (80, 170, 60), 2, cv2.LINE_AA)
         for e in self.exits:
             cv2.polylines(out, [np.int32(e)], True, (220, 120, 40), 2, cv2.LINE_AA)
+        for e in self.lines:
+            cv2.polylines(out, [np.int32(e)], True, (166, 71, 31), 2, cv2.LINE_AA)
         for p in self.points:
             cv2.circle(out, tuple(p), 4, (50, 50, 220), -1, cv2.LINE_AA)
         if len(self.points) > 1:
@@ -110,6 +114,7 @@ class Sketch:
         camera.frame_size = list(self.size)
         camera.staff_colors += self.colors
         camera.exits += self.exits
+        camera.lines += self.lines
         if camera not in cfg.cameras:
             cfg.cameras.append(camera)
         for name, seats, top, zone in self.tables:

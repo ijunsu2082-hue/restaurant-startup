@@ -6,8 +6,9 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import tempfile
 import time
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 
 import cv2
@@ -15,12 +16,14 @@ import numpy as np
 
 from seatsync_vision import config as conf
 from seatsync_vision import detector as det
-from seatsync_vision import sources, store
+from seatsync_vision import fieldtest, phones, sources, store
+from seatsync_vision import report as rep
 from seatsync_vision.align import CameraCheck
 from seatsync_vision.calibrate import run_window
 from seatsync_vision.look import Picture, TablePatch
-from seatsync_vision.output import Console, EventLog, StateServer, annotate, table_lines
+from seatsync_vision.output import Console, EventLog, annotate, table_lines
 from seatsync_vision.pipeline import Restaurant, scaled
+from seatsync_vision.web import StateServer, share_key, wifi_address
 
 
 class Stop(Exception):
@@ -54,6 +57,8 @@ def cmd_calibrate(a):
     sketch.apply(cfg, camera)
     cfg.save(path)
     store.save_scene(cfg, camera.name, frame)
+    if over := conf.line_over_tables(cfg):
+        print(f"Note: the line at the door covers seats of {', '.join(over)}. Guests there could count as waiting. Better draw it clear of them.")
     print(f"Saved {path}: {len(sketch.tables)} tables on camera {camera.name}.")
     print(f"Next, with the tables set for service and nobody in the way:\n  python track.py set-reference --config {path}")
 
@@ -183,6 +188,84 @@ def obey(r: Restaurant, cfg, commands) -> tuple[list, list[str]]:
     return events, notes
 
 
+class Session:
+    """Everything around the tracking itself: dashboard, event file, console, phones and staff commands."""
+
+    def __init__(self, a, cfg, r: Restaurant, practice=False, speed=1.0):
+        self.a, self.cfg, self.r, self.practice, self.speed = a, cfg, r, practice, speed
+        self.events = cfg.data_dir / "events"
+        self.phones = self.server = None
+        self.cameras: dict[str, bool] = {}
+        if a.port:
+            truth = fieldtest.TruthLog(self.events / "truth")
+            try:
+                self.server = StateServer(a.port, share_key(cfg.data_dir) if a.share else None, {t.id for t in cfg.tables}, self.report,
+                                          lambda table: store.send_command(cfg, "mark-clean", table), truth.write)
+            except OSError:
+                raise Stop(f"port {a.port} is taken. Choose another with --port, or --port 0 for none.") from None
+            print(f"Dashboard: http://127.0.0.1:{self.server.port}/")
+            if a.share:
+                host = wifi_address()
+                print(f"On phones and tablets on the same wifi: http://{host}:{self.server.port}/#key={self.server.key}" if host else "This computer is not on a network, so the dashboard can't be shared.")
+        settings = None if practice else phones.load(cfg)
+        if settings:
+            self.phones = phones.PhoneAlerts(settings)
+            print("Phone alerts are on.")
+        self.log = EventLog(getattr(a, "events", None) or self.events / f"{datetime.now():%Y-%m-%d}.jsonl")
+        self.console = Console()
+        self.next_beat, self.next_save = 0.0, 0.0
+        store.take_commands(cfg)  # drop old ones
+
+    def report(self, weeks):
+        return rep.weekly(rep.read_events(self.events), self.cfg.limits, weeks=weeks)
+
+    def _note(self, event, t):
+        self.log.write([{"event": event, "t": round(t, 2), "tables": {k: m.status for k, m in self.r.machines.items()}}])
+
+    def step(self, frames, t):
+        """One look at everything. frames: camera name to picture, or None when it sends nothing."""
+        r = self.r
+        events = r.step(frames, t)
+        more, notes = obey(r, self.cfg, store.take_commands(self.cfg))
+        events += more
+        if t >= self.next_beat:
+            self._note("watching" if self.next_beat else "start", t)
+            self.next_beat = t + rep.HEARTBEAT_S
+        self.log.write(events)
+        self.console.events(events)
+        if self.phones:
+            self.phones.events(events)
+        for n in notes:
+            print(n)
+        if self.server:
+            n = datetime.now()
+            state = r.state(n.hour * 3600 + n.minute * 60 + n.second)
+            state["speed"] = self.speed
+            state["app"] = {"practice": self.practice, "door": any(c.lines for c in self.cfg.cameras), "phoneProblem": self.phones.problem if self.phones else None}
+            self.server.publish(state)
+        self.console.show(r)
+        if t >= self.next_save:
+            self.next_save = t + 5
+            store.save_run(self.cfg, r.machines, t)
+        if self.a.window:
+            for name, frame in frames.items():
+                if frame is not None:
+                    cv2.imshow(f"SeatSync {name}", annotate(frame, r, name))
+            return cv2.waitKey(1) & 0xFF not in (ord("q"), 27)
+        return True
+
+    def close(self):
+        store.save_run(self.cfg, self.r.machines, self.r.time)
+        self._note("stop", self.r.time)
+        self.log.close()
+        if self.phones:
+            self.phones.close()
+        if self.server:
+            self.server.close()
+        if self.a.window:
+            cv2.destroyAllWindows()
+
+
 def cmd_run(a):
     cfg = conf.load(a.config)
     if not cfg.tables:
@@ -190,24 +273,15 @@ def cmd_run(a):
     model = det.make(a.detector, a.threshold, a.device)
     r = Restaurant(cfg, {c.name: model for c in cfg.cameras})
     for t in cfg.tables:
-        if not any((cfg.data_dir / "set-pictures" / v.camera / t.id).glob("set-*.npz") for v in t.views):
+        if not has_set_picture(cfg, t):
             print(f"Note: {t.id} has no set picture yet, so it can't be checked after guests leave. Use set-reference or save-look.")
     if not a.fresh and store.load_run(cfg, r.machines, 0.0):
         print("Picked up where the last run stopped.")
     readers = {n: sources.LiveReader(cfg.camera(n).address()) for n in r.watchers}
-    server = None
-    if a.port:
-        try:
-            server = StateServer(a.port)
-        except OSError:
-            raise Stop(f"port {a.port} is taken. Choose another with --port, or --port 0 for none.") from None
-        print(f"State at http://127.0.0.1:{server.port}/state")
-    log = EventLog(a.events or cfg.data_dir / "events" / f"{datetime.now():%Y-%m-%d}.jsonl")
-    console = Console()
-    store.take_commands(cfg)  # drop old ones
+    session = Session(a, cfg, r)
     for reader in readers.values():
         reader.start()
-    start, next_save, told = time.monotonic(), 0.0, set()
+    start, told = time.monotonic(), set()
     try:
         while True:
             began = time.monotonic()
@@ -223,44 +297,160 @@ def cmd_run(a):
             if t < cfg.limits.lost_feed_s and any(readers[n].latest()[0] is None for n in readers):
                 time.sleep(0.1)  # give cameras a moment before calling them lost
                 continue
-            events = r.step(frames, t)
-            more, notes = obey(r, cfg, store.take_commands(cfg))
-            events += more
-            log.write(events)
-            console.events(events)
-            for n in notes:
-                print(n)
-            if server:
-                n = datetime.now()
-                server.publish(r.state(n.hour * 3600 + n.minute * 60 + n.second))
-            console.show(r)
-            if a.window:
-                for name, frame in frames.items():
-                    if frame is not None:
-                        cv2.imshow(f"SeatSync {name}", annotate(frame, r, name))
-                if cv2.waitKey(1) & 0xFF in (ord("q"), 27):
-                    break
-            if t >= next_save:
-                next_save = t + 5
-                store.save_run(cfg, r.machines, t)
+            if not session.step(frames, t):
+                break
             time.sleep(max(0.0, 1 / a.fps - (time.monotonic() - began)))
     except KeyboardInterrupt:
         pass
     finally:
-        store.save_run(cfg, r.machines, r.time)
         for reader in readers.values():
             reader.stop()
-        log.close()
-        if server:
-            server.close()
-        if a.window:
-            cv2.destroyAllWindows()
+        session.close()
     print("\nStopped.")
+
+
+def cmd_practice(a):
+    from synthetic.practice import Practice, made_up_week
+    from synthetic.scenario import Boxes, prepare
+
+    print("A drawn restaurant, tracked by the real program. No camera and no person detector are used.")
+    with tempfile.TemporaryDirectory(prefix="seatsync-practice-") as folder:
+        room = Practice(minutes=max(a.minutes, 1))
+        cfg, boxes = room.config(), Boxes()
+        cfg.path = Path(folder) / "practice.json"
+        cfg.save(cfg.path)
+        made_up_week(cfg.data_dir / "events")
+        r = Restaurant(cfg, {"main": boxes})
+        prepare(r, room)
+        session = Session(a, cfg, r, practice=True, speed=a.speed)
+        start = time.monotonic()
+        try:
+            while (t := (time.monotonic() - start) * a.speed) < a.minutes * 60:
+                began = time.monotonic()
+                frame, boxes.now = room.frame(t)
+                if not session.step({"main": frame}, t):
+                    break
+                time.sleep(max(0.0, 0.4 / a.speed - (time.monotonic() - began)))
+        except KeyboardInterrupt:
+            pass
+        finally:
+            session.close()
+    print("\nStopped.")
+
+
+# ---- Phones, report and field test ----
+
+def cmd_phones(a):
+    cfg = conf.load(a.config)
+    if a.off:
+        print("Phone alerts are off." if phones.turn_off(cfg) else "Phone alerts were already off.")
+        return
+    if a.on:
+        got = phones.turn_on(cfg, a.server, a.kinds)
+        print(f"Phone alerts are on. On each phone:\n  1. Install the free app called ntfy.\n  2. Tap +, and subscribe to this topic:  {got['topic']}")
+        if got["server"] != phones.SERVER:
+            print(f"     with this server:  {got['server']}")
+        print("  3. Then try it:  python track.py phones --test\nWhoever knows the topic can read the alerts, so only give it to staff.")
+        print(f"Alerts sent: {', '.join(got['kinds'])}. They pass through {got['server']}. Restart `run` if it is running.")
+        return
+    got = phones.load(cfg)
+    if not got:
+        raise Stop("phone alerts are off. Turn them on with: python track.py phones --on")
+    if a.test:
+        try:
+            phones.send(got, "Test alert", "If you can read this, phone alerts work.")
+        except OSError as e:
+            raise Stop(f"the test alert was not sent: {e}") from None
+        print("Test alert sent. It should be on the phones within a few seconds.")
+        return
+    print(f"Phone alerts are on.\n  topic   {got['topic']}\n  server  {got['server']}\n  alerts  {', '.join(got['kinds'])}")
+
+
+def cmd_report(a):
+    cfg = conf.load(a.config)
+    try:
+        until = date.fromisoformat(a.until) if a.until else None
+    except ValueError:
+        raise Stop("--until should be a date like 2027-01-31") from None
+    got = rep.weekly(rep.read_events(a.events or cfg.data_dir / "events"), cfg.limits, until, a.weeks)
+    if a.json:
+        Path(a.json).write_text(json.dumps(got, indent=2))
+        print(f"Saved {a.json}")
+    print(rep.text(got))
+
+
+def cmd_score(a):
+    cfg = conf.load(a.config)
+    got, words = fieldtest.report(a.events or cfg.data_dir / "events")
+    if a.json and got:
+        Path(a.json).write_text(json.dumps(got, indent=2))
+    print(words)
+
+
+def has_set_picture(cfg, t) -> bool:
+    return any(any((cfg.data_dir / "set-pictures" / v.camera / t.id).glob("set-*.npz")) for v in t.views)
+
+
+def cmd_ready(a):
+    """Everything that can go wrong on the day, looked at beforehand."""
+    cfg = conf.load(a.config)
+    bad = 0
+
+    def line(ok, what, fix=""):
+        nonlocal bad
+        bad += ok is False
+        print(f"  {'ok  ' if ok else 'note' if ok is None else 'FIX '}  {what}" + (f"\n        {fix}" if fix and not ok else ""))
+
+    print(f"{a.config}: {len(cfg.cameras)} cameras, {len(cfg.tables)} tables")
+    line(bool(cfg.tables), "tables are drawn", "python track.py calibrate")
+    missing = [t.id for t in cfg.tables if not has_set_picture(cfg, t)]
+    line(not missing, "every table has a set picture" if not missing else f"no set picture yet: {', '.join(missing)}", "python track.py set-reference")
+    finder = None
+    try:
+        finder = det.make(a.detector, device=a.device)
+        line(True, "the person detector loads")
+    except det.DetectorError as e:
+        line(False, "the person detector does not load", str(e).replace("\n", " "))
+    spent = 0.0
+    for c in cfg.cameras:
+        began = time.monotonic()
+        try:
+            frames = sources.grab(c.address(), 20)
+        except sources.SourceError as e:
+            line(False, f"camera {c.name} sends no picture", str(e))
+            continue
+        h, w = frames[-1].shape[:2]
+        line(True, f"camera {c.name} sends {w} x {h}, first pictures after {time.monotonic() - began:.1f} s")
+        light = float(cv2.cvtColor(frames[-1], cv2.COLOR_BGR2GRAY).mean())
+        line(True if 35 <= light <= 225 else None, f"camera {c.name} brightness {light:.0f} of 255", "Very dark or very bright pictures make people and tables hard to see.")
+        scene = store.load_scene(cfg, c.name, (w, h))
+        found = CameraCheck(scene).measure(frames[-1]) if scene is not None else None
+        line(None if found is None or found.kind == "unclear" else found.kind == "ok", f"camera {c.name} " + ("has not been compared with its calibration" if found is None else "has moved since calibration" if found.kind == "moved" else "gives a blank picture" if found.kind == "blank" else "is hard to compare with its calibration right now" if found.kind == "unclear" else "points where it did at calibration"), "python track.py calibrate")
+        tops = [np.linalg.norm(np.ptp(np.float32(scaled(v.top, c, frames[-1].shape)), axis=0)) for _, v in cfg.tables_in(c.name)]
+        if tops:
+            line(True if min(tops) >= 60 else None, f"camera {c.name}: smallest table top is {min(tops):.0f} pixels across", "Under about 60 pixels, plates are hard to make out. Use a closer camera or a larger stream.")
+        line(True if c.staff_colors else None, f"camera {c.name} " + ("knows the uniform" if c.staff_colors else "has no uniform colour"), "Without one, waiters are told from guests by behaviour only. Press U in calibrate.")
+        if finder:
+            finder.detect(frames[-1], 0.0)
+            began = time.monotonic()
+            for f in frames[-4:]:
+                people = finder.detect(f, 0.0)
+            spent += (time.monotonic() - began) / 4
+            line(True, f"camera {c.name}: {len(people)} people in view now. Check that this is right")
+    if spent:
+        line(True if 1 / spent >= 5 else None if 1 / spent >= 2 else False, f"this computer manages {1 / spent:.1f} looks a second for all cameras, 4 are wanted", "Use fewer cameras on this computer, or one with a graphics processor.")
+    line(True if any(c.lines for c in cfg.cameras) else None, "the line at the door is " + ("drawn" if any(c.lines for c in cfg.cameras) else "not drawn"), "Press L in calibrate if a camera sees it.")
+    if over := conf.line_over_tables(cfg):
+        line(None, f"the line at the door covers seats of {', '.join(over)}", "Guests there could count as waiting. Draw it clear of them.")
+    line(True if phones.load(cfg) else None, "phone alerts are " + ("on" if phones.load(cfg) else "off"), "python track.py phones --on")
+    print("Ready." if not bad else f"{bad} to fix before it can run.")
+    if bad:
+        raise Stop("not ready yet")
 
 
 def cmd_replay(a):
     cfg = conf.load(a.config)
-    names = [c.name for c in cfg.cameras if cfg.tables_in(c.name)]
+    names = [c.name for c in cfg.cameras if cfg.tables_in(c.name) or c.lines]
     camera = a.camera or names[0]
     if camera not in names:
         raise Stop(f"no tables are set up on camera {camera}")
@@ -329,6 +519,11 @@ def main(argv=None) -> int:
         s.add_argument("--detector", default="rfdetr-nano", help="rfdetr-nano, rfdetr-small, file:boxes.jsonl or none")
         s.add_argument("--device", help="cpu, mps or cuda; chosen for you if left out")
 
+    def session_options(s):
+        s.add_argument("--port", type=int, default=8787, help="the dashboard's port on this computer; 0 for no dashboard")
+        s.add_argument("--share", action="store_true", help="let phones and tablets on the same wifi open the dashboard, with a key")
+        s.add_argument("--window", action="store_true", help="show the picture with states drawn on it")
+
     s = add("calibrate", cmd_calibrate, "Draw the tables on a picture from a camera.")
     s.add_argument("--camera", default="main")
     s.add_argument("--source", help="webcam number, video file or rtsp:// address")
@@ -355,9 +550,8 @@ def main(argv=None) -> int:
     model_options(s)
     s.add_argument("--threshold", type=float, default=0.3)
     s.add_argument("--fps", type=float, default=4)
-    s.add_argument("--port", type=int, default=8787, help="read-only state address on this computer; 0 for none")
+    session_options(s)
     s.add_argument("--events", help="event file; default is one file a day next to the config")
-    s.add_argument("--window", action="store_true", help="show the picture with states drawn on it")
     s.add_argument("--fresh", action="store_true", help="don't pick up the states of the last run")
 
     s = add("replay", cmd_replay, "Run on a recorded video, using the video's own time.")
@@ -373,6 +567,32 @@ def main(argv=None) -> int:
     for name, text in (("mark-clean", "Tell the running tracker a table is ready."), ("save-look", "Save how a table looks right now as a set look, and mark it ready.")):
         add(name, cmd_staff(name), text).add_argument("table")
 
+    s = add("phones", cmd_phones, "Alerts on staff phones, through the free ntfy app.")
+    g = s.add_mutually_exclusive_group()
+    g.add_argument("--on", action="store_true", help="turn them on and show what to type into the phones")
+    g.add_argument("--off", action="store_true", help="turn them off and forget the topic")
+    g.add_argument("--test", action="store_true", help="send a test alert")
+    s.add_argument("--kinds", nargs="+", metavar="KIND", help=f"only these alerts: {', '.join(phones.KINDS)}")
+    s.add_argument("--server", help="your own ntfy server, instead of ntfy.sh")
+
+    s = add("report", cmd_report, "The weekly report: guests by hour, waiters needed, waiting times.")
+    s.add_argument("--weeks", type=int, choices=range(1, 13), default=1, metavar="1-12", help="average over this many weeks")
+    s.add_argument("--until", help="last day, like 2027-01-31; today if left out")
+    s.add_argument("--events", help="folder with event files; default is next to the config")
+    s.add_argument("--json", help="also save it as JSON")
+
+    s = add("ready", cmd_ready, "Before opening: check the cameras, set pictures, detector and speed.")
+    model_options(s)
+
+    s = add("score", cmd_score, "After a field test: compare the tracker with what a person tapped.")
+    s.add_argument("--events", help="folder with event files; default is next to the config")
+    s.add_argument("--json", help="also save the numbers as JSON")
+
+    s = add("practice", cmd_practice, "Try everything on a drawn restaurant. Needs no camera and no detector.")
+    session_options(s)
+    s.add_argument("--speed", type=float, default=3, help="times normal speed")
+    s.add_argument("--minutes", type=float, default=120, help="length of the drawn service")
+
     s = add("get-weights", cmd_get_weights, "Download the person detector's weights.")
     s.add_argument("--size", choices=list(det.WEIGHTS), default="nano")
     s.add_argument("--yes", action="store_true")
@@ -380,6 +600,8 @@ def main(argv=None) -> int:
     a = p.parse_args(argv)
     if getattr(a, "fps", 1) <= 0:
         p.error("--fps must be above 0")
+    if getattr(a, "speed", 1) <= 0:
+        p.error("--speed must be above 0")
     try:
         a.fn(a)
         return 0

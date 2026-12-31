@@ -4,8 +4,23 @@ A Python program that watches a restaurant camera and works out the state of eac
 waiting for a waiter, seated and served, or needs clearing. It raises three alerts: no waiter after 5 minutes,
 table not cleared after 60 seconds, and table ready.
 
+It also has a live dashboard, alerts on staff phones, the line at the door and a weekly report. Everything runs on one
+computer in the restaurant. Nothing is hosted, and nothing leaves the building unless phone alerts are turned on.
+
 It has been tested on computer-drawn services and, with the real person detector, on a few real photos and clips.
 **It has not yet watched a real service from a fixed camera.** See "What has been tested" before you rely on it.
+
+## Try it now, without a camera
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python track.py practice
+```
+
+Then open http://127.0.0.1:8787. It shows a drawn restaurant and a made-up week, marked as practice on the page. The
+person boxes come from the drawing. Everything after that is the real program: tables, timers, alerts and the line.
 
 ## How it tells a laid table from a dirty one
 
@@ -53,7 +68,8 @@ python track.py calibrate --source 0
 ```
 
 Use a webcam number, a video file or an `rtsp://` address as the source. While you are there, press `U` and click
-on the shirt or apron of someone at work, and press `E` to draw around the door guests leave through.
+on the shirt or apron of someone at work, and press `E` to draw around the door guests leave through. Press `L` to
+draw around the floor where people wait for a table.
 
 **Do give a uniform sample.** With it, staff at a table are recognised by colour within seconds, and a waiter's
 visit counts while they are still there. Without it, the program goes by behaviour: somebody counts as a guest
@@ -77,13 +93,72 @@ will ignore:
 python track.py ignore-figures
 ```
 
-**4. Track.**
+**4. Check that everything is ready.** This opens each camera and tests the detector, the light, the set pictures and
+the speed. It says what to fix:
+
+```sh
+python track.py ready
+```
+
+**5. Track.**
 
 ```sh
 python track.py run
 ```
 
-Add `--window` to see the picture with the states drawn on it. Stop with Ctrl+C.
+Open http://127.0.0.1:8787 for the dashboard. Add `--window` to see the picture with the states drawn on it. Stop with Ctrl+C.
+
+## The dashboard
+
+- **Now** shows every table with its timer, what needs attention, and the line at the door.
+- **Week** shows guests by hour, waiters needed and waiting times.
+- **Field test** is for checking the tracker against a person. See [FIELD_TEST.md](FIELD_TEST.md).
+
+Only this computer can open it. To use it on phones and tablets on the same wifi:
+
+```sh
+python track.py run --share
+```
+
+That prints an address with a key in it. Anybody with the key can see the dashboard and press its buttons. The wifi link
+is not encrypted, so use the staff network, not the guests'. Delete `data/restaurant-data/dashboard-key` and restart to
+change the key.
+
+## Alerts on staff phones
+
+```sh
+python track.py phones --on
+python track.py phones --test
+```
+
+The first command shows a topic to type into the free [ntfy](https://ntfy.sh) app, on iPhone or Android. Phones then get
+"Table 4 has waited 5 min" wherever they are. An alert that is over before it could be sent is dropped.
+
+This sends the words of each alert through ntfy.sh, and nothing else: no pictures and no restaurant name. Whoever knows
+the topic can read the alerts, so treat it like a password. ntfy.sh limits how many messages you can send for free. If
+you reach the limit, the dashboard says so and still shows every alert. You can also run your own server and use
+`--server`, with a token in `SEATSYNC_NTFY_TOKEN`. To get fewer alerts, use `--kinds no-waiter`. To stop, use `--off`.
+
+## The line at the door
+
+Draw the waiting area with `L` in `calibrate`. Somebody who stands there for 12 seconds is waiting. People who arrive
+within 20 seconds of each other and stand close together count as one party. Each party gets the first table to free up
+that is large enough, first come, first served. When they leave the line and a table is taken shortly after, the report
+counts them as seated there.
+
+Draw it clear of tables and of the host's own place. The camera must see the people: somebody fully hidden behind
+another person isn't counted.
+
+## The weekly report
+
+```sh
+python track.py report
+python track.py report --weeks 4
+```
+
+It is worked out from the event files the tracker writes as it runs. Hours when it wasn't running are shown as not
+watched, not as empty. "Waiters needed" is the guests in that hour divided by `guests_per_waiter` (14), and at least
+`min_waiters` (2). Change both under `limits` in the config to suit the restaurant.
 
 ### Cameras that need a password
 
@@ -132,9 +207,9 @@ python track.py check
 
 - A live table in the terminal.
 - One line of JSON for each state change and alert, in `data/restaurant-data/events/`.
-- `http://127.0.0.1:8787/state`, readable only from this computer. Tables and alerts have the same fields as
-  `TableState` and `Alert` in `src/sim/types.ts`, so the dashboard can read them later. A `details` field adds the
-  reason, the confidence and whether the table is set. `people` and `queue` are left out.
+- The dashboard at `http://127.0.0.1:8787`, and its data at `/state` and `/report`. Tables, alerts and the line have the
+  same fields as `TableState`, `Alert` and `QueueParty` in `src/sim/types.ts`. A `details` field adds the reason, the
+  confidence and whether the table is set. Where people are is left out.
 
 No video is saved unless you ask for it with `replay --out`. Set pictures show table tops only. One small grey
 picture of the room is kept to notice a moved camera, so calibrate while the room is empty. There is no face
@@ -205,6 +280,10 @@ sample the 3 parties that were missed all left within about 2 minutes.
 Speed on an Apple M1: about 100 pictures a second for 3 tables without the person detector, and about 12 with it. The
 tracker needs 4 a second.
 
+**The line at the door** (45 drawn rooms that were not used for tuning, 86 parties of 1 to 3, boxes only, with other
+people walking past): 70 parties were found with the right start and end, 66 of them with the right size, and 13 were
+counted that weren't there. Waits were off by 2 seconds in the middle case. Real lines are less tidy than drawn ones.
+
 **Real pictures** (openly licensed, from Wikimedia Commons, not included here):
 
 - **People.** The real detector (RF-DETR Nano) found diners in three clips, including a dark and crowded dining room
@@ -217,6 +296,9 @@ tracker needs 4 a second.
   seated, needs clearing and free again, in the right order.
 
 The changes to those tables were made by computer. No real table has yet been filmed being laid, used and cleared.
+
+**Phone alerts, dashboard and report** are tested on this computer with a stand-in for ntfy. No alert has been sent to a
+real phone yet. `phones --test` does that.
 
 ## Limits
 
@@ -249,6 +331,7 @@ The held-out measurements:
 python -m synthetic.look_eval --rooms 60
 python -m synthetic.evaluate --services 12
 python -m synthetic.evaluate --services 12 --no-uniform
+python -m synthetic.line_eval --rooms 45 --first 2000
 ```
 
 ## Licences

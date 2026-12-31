@@ -208,6 +208,8 @@ class TableMachine:
         look = self.last_look
         if self.held(t, ("match",), 5):
             self.look = "set"
+        elif self.look == "set" and p.others:
+            pass  # somebody is sitting down or leaning over it: that says nothing about how it was laid
         elif self.held(t, ("cleared",), 5):
             self.look = "cleared"
         elif self.held(t, ("differ",), 5):

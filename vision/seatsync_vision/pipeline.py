@@ -9,9 +9,10 @@ import numpy as np
 from .alerts import AlertBook
 from .align import CameraCheck, Shift
 from .config import Camera, Config
+from .line import DoorLine, LineParty, Typical, suggest
 from .look import LookLimits, TableLook, TablePatch, Verdict
 from .people import People, Seating
-from .state import Seen, TableMachine
+from .state import Seen, TableMachine, ago
 from .store import load_references, load_scene
 from .tracker import Tracker
 
@@ -56,6 +57,8 @@ class CameraWatcher:
         self.shape = None
         self._due = {"look": -1e9, "judge": -1e9, "check": -1e9}
         self._followed: dict[str, float] = {}
+        self.line: DoorLine | None = None
+        self.line_left: list[LineParty] = []
 
     def _start(self, frame):
         self.shape = frame.shape
@@ -67,8 +70,11 @@ class CameraWatcher:
             look.refs = load_references(self.cfg, self.camera.name, t.id, look)
             self.looks[t.id] = look
             self.top_px[t.id] = float(look.patch.mask.sum() / look.patch.scale**2)
-        cam = Camera(self.camera.name, self.camera.source, None, self.camera.staff_colors, [scaled(e, self.camera, frame.shape) for e in self.camera.exits])
+        areas = [scaled(a, self.camera, frame.shape) for a in self.camera.lines]
+        cam = Camera(self.camera.name, self.camera.source, None, self.camera.staff_colors, [scaled(e, self.camera, frame.shape) for e in self.camera.exits], areas)
         self.seating = Seating(cam, zones, self.cfg.limits)
+        if self.camera.lines and self.line is None:
+            self.line = DoorLine(areas, self.cfg.limits, f"{self.camera.name}-L" if len(self.cfg.cameras) > 1 else "L")
         self.figures = [scaled([b[:2], b[2:]], self.camera, frame.shape).ravel() for b in self.camera.figures]
         if self.check is None:
             scene = load_scene(self.cfg, self.camera.name, (frame.shape[1], frame.shape[0]))
@@ -98,6 +104,9 @@ class CameraWatcher:
         lights = [look.light for look in self.looks.values() if look.light is not None]
         light = np.median(lights, axis=0) if lights else None
         people = self.seating.update(frame, self.tracks, {k.id for k in self.tracker.tracks}, t, M, unset, light)
+        if self.line:
+            busy = {i for i, p in self.seating.people.items() if p.table or self.seating._is_staff(p)}
+            self.line_left += self.line.update(self.tracks, busy, t, M)
         fresh = False
         if t - self._due["look"] >= self.LOOK_EVERY:
             self._due["look"] = t
@@ -147,7 +156,7 @@ class Restaurant:
     def __init__(self, cfg: Config, detectors: dict | None = None, limits: LookLimits = LookLimits()):
         """detectors: camera name to PersonDetector."""
         self.cfg = cfg
-        self.watchers = {c.name: CameraWatcher(cfg, c, (detectors or {}).get(c.name), limits) for c in cfg.cameras if cfg.tables_in(c.name)}
+        self.watchers = {c.name: CameraWatcher(cfg, c, (detectors or {}).get(c.name), limits) for c in cfg.cameras if cfg.tables_in(c.name) or c.lines}
         self.machines = {t.id: TableMachine(t.id, cfg.limits) for t in cfg.tables}
         self.book = AlertBook(cfg.limits)
         self.time = 0.0
@@ -155,6 +164,10 @@ class Restaurant:
         self.greets: deque = deque(maxlen=50)
         self.cleans: deque = deque(maxlen=50)
         self.parties = 0
+        self.sizes = {t.id: Typical() for t in cfg.tables}
+        self.queue: list[dict] = []
+        self.line_left: list[LineParty] = []  # left the line, not yet seen at a table
+        self.taken: list[tuple[float, str]] = []  # tables taken lately: (since when, table)
 
     def step(self, frames: dict, t: float) -> list[dict]:
         """frames: camera name to picture, or None when that camera sends nothing. Returns events."""
@@ -176,9 +189,12 @@ class Restaurant:
         for table, seen in views.items():
             m = self.machines[table]
             old, health = self._short(m), m.health
-            changed = m.update(t, merge(seen))
+            now = merge(seen)
+            changed = m.update(t, now)
+            if now.people.guests:
+                self.sizes[table].add(now.people.guests, t)
             if changed:
-                self._learn(old, m, t)
+                events += self._learn(old, m, t)
                 if m.status in ("free", "dirty"):
                     self._each_seating(table)
                 events.append({"event": "state", "t": round(t, 2), "table": table, "from": old["status"], **self.describe(m)})
@@ -189,14 +205,72 @@ class Restaurant:
                 for w in self.watchers.values():
                     if table in w.looks:
                         w.follow(table, t)
+        events += self._door(t)
+        for e in events:
+            if e["event"] == "alert-raised" and e["kind"] == "table-ready":
+                self._name_party(e)
         return events
+
+    # ---- The line at the door ----
+
+    ARRIVE_S = 180  # from leaving the line to being seen sitting down
+
+    def _door(self, t) -> list[dict]:
+        """Updates the line and says where each party that left it went."""
+        standing = []
+        for w in self.watchers.values():
+            if w.line:
+                standing += [p for p in w.line.parties if p.in_sight(t)]
+                self.line_left += w.line_left
+                w.line_left = []
+        tables = []
+        seats = {c.id: c.seats for c in self.cfg.tables}
+        for m in self.machines.values():
+            if m.status == "free" and m.look in ("not-set", "cleared"):
+                continue  # free, but nobody can sit there yet
+            tables.append({"id": m.id, "seats": seats[m.id], "freeIn": self.table_state(m)["freeIn"]})
+        found = suggest(standing, tables)
+        r = lambda v: round(v, 1)
+        self.queue = [{"id": p.id, "size": p.size, "arrivedAt": r(p.arrived), "waited": r(t - p.arrived), "suggestedTableId": found[p.id][0], "suggestedIn": r(found[p.id][1])}
+                      for p in sorted(standing, key=lambda p: p.arrived)]
+        return self._where_they_went(t, seats)
+
+    def _where_they_went(self, t, seats) -> list[dict]:
+        """A table taken just after a party left the line was probably taken by them."""
+        self.taken = [q for q in self.taken if t - q[0] <= 2 * self.ARRIVE_S]
+        events = []
+        for p in sorted(self.line_left, key=lambda p: p.left):
+            fits = [q for q in self.taken if -5 <= q[0] - p.left <= self.ARRIVE_S and seats[q[1]] >= p.sizes.value]
+            if fits:
+                best = min(fits, key=lambda q: (q[1] != p.table, q[0]))
+                self.taken.remove(best)
+            elif t - p.left <= self.ARRIVE_S + self.cfg.limits.settle_s:
+                continue
+            self.line_left.remove(p)
+            events.append(self._line_event(p, best[1] if fits else None, t))
+        return events
+
+    @staticmethod
+    def _line_event(p: LineParty, table, t):
+        return {"event": "line", "t": round(t, 2), "id": p.id, "size": p.sizes.value or 1, "waited": round(p.left - p.arrived, 1), "leftAgo": round(t - p.left, 1), "table": table}
+
+    def _name_party(self, event):
+        q = next((q for q in self.queue if q["suggestedTableId"] == event["tableId"]), None)
+        if q:
+            detail = f"Clean and set. For the party of {q['size']} waiting {ago(q['waited'])} at the door"
+            event["detail"] = detail
+            for a in self.book.alerts:
+                if a.id == event["id"]:
+                    a.detail = detail
 
     def mark_clean(self, table: str) -> list[dict]:
         m = self.machines[table]
-        old = m.status
+        old = self._short(m)
         m.mark_clean(self.time)
         self._each_seating(table)
-        return [] if old == "free" else [{"event": "state", "t": round(self.time, 2), "table": table, "from": old, **self.describe(m)}]
+        if old["status"] == "free":
+            return []
+        return self._learn(old, m, self.time) + [{"event": "state", "t": round(self.time, 2), "table": table, "from": old["status"], **self.describe(m)}]
 
     def _each_seating(self, table):
         for w in self.watchers.values():
@@ -205,17 +279,31 @@ class Restaurant:
 
     @staticmethod
     def _short(m):
-        return {"status": m.status, "seated_at": m.seated_at, "dirty_since": m.dirty_since, "last": m.last_guest}
+        return {"status": m.status, "seated_at": m.seated_at, "greeted_at": m.greeted_at, "dirty_since": m.dirty_since, "last": m.last_guest}
 
-    def _learn(self, old, m, t):
+    def _learn(self, old, m, t) -> list[dict]:
+        """Keeps the averages, and returns what the weekly report needs: finished visits and clearings."""
+        facts, was_seated = [], old["status"] in ("waiting", "served")
+        if was_seated and m.status in ("free", "dirty"):
+            # "not-set" straight after a stay means it was staff laying the table, not a party.
+            if not (m.status == "free" and m.look == "not-set"):
+                last = old["last"] if old["last"] is not None else t
+                waited = None if old["greeted_at"] is None else round(old["greeted_at"] - old["seated_at"], 1)
+                facts.append({"event": "party", "t": round(t, 2), "table": m.id, "size": self.sizes[m.id].value or 1, "stayed": round(last - old["seated_at"], 1),
+                              "seatedAgo": round(t - old["seated_at"], 1), "waited": waited})
+            self.sizes[m.id] = Typical()
+        if old["status"] == "dirty" and m.status == "free" and not m.by_staff:
+            facts.append({"event": "clean", "t": round(t, 2), "table": m.id, "took": round(t - old["dirty_since"], 1)})
         if m.status == "waiting":
             self.parties += 1
+            self.taken.append((m.seated_at, m.id))
         if m.status == "served":
             self.greets.append(m.greeted_at - m.seated_at)
         if old["status"] in ("waiting", "served") and m.status == "dirty" and old["last"]:
             self.stays.append(old["last"] - old["seated_at"])
         if old["status"] == "dirty" and m.status == "free" and not m.by_staff:
             self.cleans.append(t - old["dirty_since"])
+        return facts
 
     @staticmethod
     def describe(m: TableMachine) -> dict:
@@ -236,6 +324,7 @@ class Restaurant:
 
     def state(self, clock: float = 0.0) -> dict:
         ms = list(self.machines.values())
+        seats = {c.id: c.seats for c in self.cfg.tables}
         count = lambda *s: sum(m.status in s for m in ms)
         avg = lambda q: round(float(np.mean(q)), 1) if q else 0
         return {
@@ -244,9 +333,10 @@ class Restaurant:
             "running": True,
             "speed": 1,
             "tables": [self.table_state(m) for m in ms],
+            "queue": self.queue,
             "alerts": [dict(vars(a)) for a in self.book.alerts],
             "stats": {"free": count("free"), "seated": count("waiting", "served"), "dirty": count("dirty"), "guests": sum(m.party_size for m in ms),
                       "avgGreetSeconds": avg(self.greets), "avgTurnoverSeconds": avg(self.cleans), "partiesSeated": self.parties},
-            # Not in the website's types: why each table is in its state, and how sure that is.
-            "details": {m.id: {"look": m.look, "health": m.health, "confidence": round(m.confidence, 2), "reason": m.reason} for m in ms},
+            # Not in the website's types: the table's seats, why it is in its state, and how sure that is.
+            "details": {m.id: {"seats": seats[m.id], "look": m.look, "health": m.health, "confidence": round(m.confidence, 2), "reason": m.reason} for m in ms},
         }

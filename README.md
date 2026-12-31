@@ -21,8 +21,10 @@ The real camera program is separate, in [`vision/`](vision/README.md). It is a P
 a video file or a security camera stream, works out the state of each table and raises the same alerts.
 A table laid with plates and glasses counts as clean: each table is compared with a saved picture of itself set for
 service, and it can only need clearing after guests have sat there and left.
-**It has been tested on computer-drawn video and a few real photos and clips, not on a real service.** It is not
-connected to the website yet.
+It has its own live dashboard, alerts on staff phones, the line at the door and a weekly report. To see it work without a
+camera, run `python track.py practice` in `vision/`.
+**It has been tested on computer-drawn video and a few real photos and clips, not on a real service.** The website doesn't
+show its data: the tracker's dashboard runs on the restaurant's own computer.
 
 ## Run the website
 
@@ -50,5 +52,5 @@ The site is a single-page app, so a host must send every path to `index.html`.
 | `src/scene` | The 3D room, camera views and detection boxes (three.js) |
 | `src/demo` | The live dashboard |
 | `src/landing` | The landing page |
-| `vision` | The Python camera tracker, with its own setup guide and tests |
+| `vision` | The Python camera tracker and its dashboard, with their own setup guide and tests |
 | `docs/PLAN.md` | Product, design rules and how the parts fit together |

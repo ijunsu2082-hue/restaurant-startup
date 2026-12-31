@@ -1,14 +1,12 @@
 import json
 import re
-import urllib.error
-import urllib.request
 from pathlib import Path
 
 import pytest
 
 from seatsync_vision.config import Config, Camera, TableConfig, View
 from seatsync_vision.look import Verdict
-from seatsync_vision.output import EventLog, StateServer, table_lines
+from seatsync_vision.output import EventLog, table_lines
 from seatsync_vision.people import People
 from seatsync_vision.pipeline import Restaurant
 from seatsync_vision.state import Seen
@@ -44,8 +42,8 @@ def test_same_shape_as_the_website():
     assert {a["kind"] for a in s["alerts"]} == {"no-waiter", "needs-cleaning"}
     assert all(set(a) == fields("Alert") for a in s["alerts"])
     assert set(s["stats"]) == fields("SimStats")
-    # People and the queue stay out on purpose: this program publishes tables, not guests.
-    assert fields("SimState") - set(s) == {"people", "queue"}
+    # People stay out on purpose: this program publishes tables, not where guests are.
+    assert fields("SimState") - set(s) == {"people"}
 
 
 def test_values():
@@ -53,29 +51,6 @@ def test_values():
     assert t1["timer"] == 0 and t1["freeIn"] == 0 and t1["partyId"] is None
     assert t2["timer"] == 418 and t2["seatedAt"] == 1 and t2["partySize"] == 2 and t2["freeIn"] > 0
     assert t3["dirtySince"] == 199 and t3["timer"] == 220
-
-
-def test_state_address_is_local_and_read_only():
-    server = StateServer(0)
-    try:
-        assert server.http.server_address[0] == "127.0.0.1"
-        server.publish({"tables": []})
-        url = f"http://127.0.0.1:{server.port}/state"
-
-        def ask(**kw):
-            try:
-                with urllib.request.urlopen(urllib.request.Request(url, **kw), timeout=5) as r:
-                    return r.status, r.read(), dict(r.headers)
-            except urllib.error.HTTPError as e:
-                return e.code, e.read(), dict(e.headers)
-
-        assert ask()[:2] == (200, b'{"tables": []}')
-        assert ask(method="POST", data=b"{}")[0] == 405
-        assert ask(headers={"Host": "evil.example"})[0] == 403
-        assert ask(headers={"Origin": "http://localhost:5173"})[2]["Access-Control-Allow-Origin"] == "http://localhost:5173"
-        assert "Access-Control-Allow-Origin" not in ask(headers={"Origin": "https://evil.example"})[2]
-    finally:
-        server.close()
 
 
 def test_console_table():

@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SeatSync</title>
+<style>
+:root {
+  --blue: #1f47a6; --blue-deep: #142f73; --blue-tint: #dfe7fa; --white: #fff;
+  --grey-50: #f5f5f3; --grey-200: #dadad6; --grey-600: #5c5e5a; --ink: #14161c;
+  --free: #2fbf71; --seated: #ee4b4b; --dirty: #f5b52e;
+  --free-text: #14713f; --seated-text: #b3262b; --dirty-text: #7d5600;
+  --free-tint: #e4f6ec; --seated-tint: #fdebea; --dirty-tint: #fdf2da;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--grey-50); color: var(--ink); font: 400 1rem/1.45 Archivo, "Helvetica Neue", Arial, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+h1, h2, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+header { background: var(--blue-deep); color: var(--white); display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding: 14px clamp(16px, 3vw, 32px); }
+header :focus-visible { outline-color: var(--white); }
+h1 { font-size: 1.25rem; font-weight: 700; }
+nav { display: flex; gap: 4px; }
+nav button { background: none; border: 0; border-radius: 8px; padding: 10px 14px; min-height: 44px; }
+nav button:hover { background: rgb(255 255 255 / .12); }
+nav button[aria-current] { background: var(--white); color: var(--blue-deep); font-weight: 600; }
+.clock { margin-left: auto; font-size: 1.125rem; font-weight: 600; }
+.note { padding: 10px clamp(16px, 3vw, 32px); background: var(--blue-tint); color: var(--blue-deep); }
+.note.bad { background: var(--ink); color: var(--white); font-weight: 600; }
+main { padding: clamp(16px, 3vw, 32px); max-width: 1500px; margin: 0 auto; }
+h2 { font-size: 1.125rem; font-weight: 700; margin-bottom: 12px; }
+.now { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 32px; align-items: start; }
+.counts { display: flex; flex-wrap: wrap; gap: 6px 24px; margin-bottom: 18px; }
+.counts b { font-size: 1.5rem; margin-right: 6px; }
+.tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.table { border-radius: 12px; padding: 16px; display: flex; flex-direction: column; min-height: 190px; border: 2px solid; }
+.table .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.table .name { font-size: 1.5rem; font-weight: 700; line-height: 1.1; }
+.table .state { font-weight: 600; margin-top: 2px; }
+.table .timer { font-size: 2.25rem; font-weight: 700; line-height: 1.1; margin: 10px 0 4px; }
+.table .why { font-size: .875rem; color: var(--grey-600); margin-top: auto; overflow-wrap: anywhere; }
+.table button { margin-top: 12px; }
+.table.free { background: var(--free-tint); border-color: var(--free); }
+.table.waiting, .table.served { background: var(--seated-tint); border-color: var(--seated); }
+.table.dirty { background: var(--dirty-tint); border-color: var(--dirty); }
+.free .state, .free .timer { color: var(--free-text); }
+.waiting .state, .waiting .timer, .served .state, .served .timer { color: var(--seated-text); }
+.dirty .state, .dirty .timer { color: var(--dirty-text); }
+.table.waiting.late { background: var(--seated-text); border-color: var(--seated-text); color: var(--white); }
+.table.waiting.late :is(.state, .timer, .why) { color: var(--white); }
+.table.dirty.late { background: var(--dirty); }
+.table.dirty.late :is(.state, .timer, .why) { color: var(--ink); }
+.table.blind { background: var(--white); border: 2px dashed var(--grey-600); color: var(--grey-600); }
+.table.blind :is(.state, .timer) { color: var(--grey-600); }
+.action { background: var(--white); color: var(--ink); border: 1px solid var(--grey-600); border-radius: 8px; min-height: 44px; padding: 8px 14px; font-weight: 600; }
+.action:hover { border-color: var(--ink); }
+.action:disabled { opacity: .6; cursor: default; }
+aside { display: grid; gap: 28px; }
+.list li { padding: 12px 0; border-top: 1px solid var(--grey-200); }
+.list li:last-child { border-bottom: 1px solid var(--grey-200); }
+.list b { display: block; }
+.list .is-free { color: var(--free-text); } .list .is-waiting { color: var(--seated-text); } .list .is-dirty { color: var(--dirty-text); }
+.quiet { color: var(--grey-600); }
+.small { font-size: .875rem; }
+.bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+.seg { display: inline-flex; border: 1px solid var(--grey-600); border-radius: 8px; overflow: hidden; background: var(--white); }
+.seg button { border: 0; background: none; padding: 8px 14px; min-height: 44px; }
+.seg button + button { border-left: 1px solid var(--grey-200); }
+.seg button[aria-pressed=true] { background: var(--blue); color: var(--white); font-weight: 600; }
+.seg :focus-visible { outline-offset: -4px; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 20px 28px; margin: 0 0 32px; }
+.facts dt { color: var(--grey-600); font-size: .875rem; }
+.facts dd { font-size: 1.5rem; font-weight: 700; }
+.scroll { overflow-x: auto; }
+table { border-collapse: separate; border-spacing: 3px; width: 100%; min-width: 640px; }
+th { font-weight: 600; font-size: .875rem; padding: 4px 6px; text-align: center; color: var(--grey-600); }
+tbody th { text-align: left; color: var(--ink); }
+td { text-align: center; padding: 10px 4px; border-radius: 5px; min-width: 38px; }
+td.off { color: var(--grey-600); background: repeating-linear-gradient(135deg, transparent 0 5px, var(--grey-200) 5px 6px); }
+.taps { display: grid; gap: 10px; max-width: 760px; }
+.taps li { background: var(--white); border: 1px solid var(--grey-200); border-radius: 12px; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; justify-content: space-between; }
+.taps b { font-size: 1.25rem; min-width: 3.5em; }
+.lock { max-width: 420px; margin: 12vh auto 0; }
+.lock input { width: 100%; min-height: 48px; padding: 8px 12px; border: 1px solid var(--grey-600); border-radius: 8px; margin: 8px 0 12px; background: var(--white); }
+@media (max-width: 960px) { .now { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  header { gap: 8px 16px; } nav { order: 3; width: 100%; } nav button { flex: 1; padding: 10px 6px; }
+  .tables { grid-template-columns: repeat(2, minmax(0, 1fr)); } .table { padding: 12px; min-height: 170px; } .table .timer { font-size: 1.75rem; }
+  .taps .seg { width: 100%; } .taps .seg button { flex: 1; padding: 8px 4px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>SeatSync</h1>
+  <nav aria-label="Pages">
+    <button type="button" data-page="now" aria-current="page">Now</button>
+    <button type="button" data-page="week">Week</button>
+    <button type="button" data-page="test">Field test</button>
+  </nav>
+  <div class="clock" id="clock"></div>
+</header>
+<p class="note bad" id="lost" role="status" hidden></p>
+<p class="note" id="practice" hidden>Practice run: a drawn room and a made-up week, tracked by the real program, faster than real time.</p>
+<p class="note" id="phones" hidden></p>
+<main>
+  <section id="now" class="now" hidden>
+    <div>
+      <div class="counts" id="counts"></div>
+      <ul class="tables" id="tables"></ul>
+    </div>
+    <aside>
+      <section><h2>Needs attention</h2><ul class="list" id="alerts" aria-live="polite"></ul></section>
+      <section id="door"><h2>At the door</h2><ul class="list" id="line"></ul></section>
+    </aside>
+  </section>
+  <section id="week" hidden>
+    <div class="bar"><h2 id="span" style="margin:0"></h2>
+      <div class="seg" id="weeks" role="group" aria-label="Period"><button type="button" data-n="1" aria-pressed="true">Last 7 days</button><button type="button" data-n="4" aria-pressed="false">4-week average</button></div></div>
+    <p class="quiet" id="empty" hidden>Nothing recorded in these days yet. This page fills up while the tracker runs.</p>
+    <div id="filled">
+      <dl class="facts" id="facts"></dl>
+      <div class="bar" style="margin-bottom:12px"><h2 id="gridname" style="margin:0"></h2>
+        <div class="seg" id="which" role="group" aria-label="Show"><button type="button" data-n="guests" aria-pressed="true">Guests</button><button type="button" data-n="staff" aria-pressed="false">Waiters needed</button></div></div>
+      <div class="scroll"><table id="grid"></table></div>
+      <p class="quiet small" id="how" style="margin-top:10px"></p>
+    </div>
+  </section>
+  <section id="test" hidden>
+    <h2>Field test</h2>
+    <p style="max-width:62ch;margin-bottom:20px">Stand where you can see the room. Tap each table's real state now, then again every time it changes. Don't look at the Now page while you do it. Afterwards, run <code>python track.py score</code> to see how often the tracker was right.</p>
+    <ul class="taps" id="taps"></ul>
+  </section>
+  <form class="lock" id="lock" hidden>
+    <h2>Dashboard key</h2>
+    <label for="key">Type the key shown where the tracker is running.</label>
+    <input id="key" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button class="action">Open</button>
+    <p id="wrong" role="alert"></p>
+  </form>
+</main>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const WORDS = { free: 'Free', waiting: 'Waiting for a waiter', served: 'Seated, served', dirty: 'Needs clearing' };
+const TAPS = [['free', 'Free'], ['seated', 'Seated'], ['served', 'Waiter came'], ['dirty', 'Dirty']];
+const REAL = {};
+let state = null, page = 'now', locked = false, failed = 0, got = 0, moved = 0, lastTime = -1, weeks = 1, which = 'guests', rep = null;
+let key = '';
+try { key = localStorage.getItem('key') || ''; } catch {}
+if (location.hash.startsWith('#key=')) { keep(decodeURIComponent(location.hash.slice(5))); history.replaceState(null, '', location.pathname); }
+function keep(k) { key = k; try { localStorage.setItem('key', k); } catch {} }
+
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+const pad = (n) => String(n).padStart(2, '0');
+function clock(s) { s = Math.max(0, Math.floor(s)); return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}` : `${Math.floor(s / 60)}:${pad(s % 60)}`; }
+const about = (s) => (s == null ? 'None yet' : s < 90 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`);
+const tableName = (id) => (/^T\d+$/.test(id) ? `Table ${id.slice(1)}` : `Table ${id}`);
+
+async function ask(path, body) {
+  const r = await fetch(path, { method: body ? 'POST' : 'GET', headers: { 'X-Key': key, 'X-SeatSync': '1' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(5000) });
+  if (r.status === 401) { lock(); throw new Error('key'); }
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+function lock() { if (locked) return; locked = true; show(); if (key) $('wrong').textContent = 'That key was not accepted.'; }
+$('lock').onsubmit = (e) => { e.preventDefault(); keep($('key').value.trim()); $('wrong').textContent = ''; locked = false; poll(true); };
+
+function show() {
+  for (const id of ['now', 'week', 'test']) $(id).hidden = locked || id !== page;
+  $('lock').hidden = !locked;
+  for (const b of document.querySelectorAll('nav button')) b.dataset.page === page ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+}
+document.querySelector('nav').onclick = (e) => { const p = e.target.dataset.page; if (!p) return; page = p; show(); if (p === 'week') week(); };
+
+async function poll(once) {
+  if (!locked) {
+    try {
+      const s = await ask('/state');
+      if (s.tables) { if (s.time !== lastTime) { lastTime = s.time; moved = performance.now(); } state = s; got = performance.now(); failed = 0; if (once) show(); draw(); }
+    } catch (e) { if (e.message !== 'key') failed++; }
+    health();
+  }
+  if (!once) setTimeout(poll, 1000);
+}
+function health() {
+  const stuck = state && performance.now() - moved > 6000, off = failed > 2 || stuck;
+  $('lost').hidden = !off;
+  if (off) $('lost').textContent = state ? 'No connection to the tracker. What you see below is old.' : 'No connection to the tracker.';
+}
+
+/** Keeps list items in place between updates, so a button never moves away under a finger. */
+function sync(list, items, id, make, fill) {
+  const have = new Map([...list.children].map((c) => [c.dataset.id, c]));
+  items.forEach((x, n) => {
+    let c = have.get(id(x));
+    if (!c) { c = make(x); c.dataset.id = id(x); }
+    have.delete(id(x));
+    if (list.children[n] !== c) list.insertBefore(c, list.children[n] || null);
+    fill(c, x);
+  });
+  for (const c of have.values()) c.remove();
+}
+const set = (c, sel, text) => { const e = c.querySelector(sel); if (e.textContent !== text) e.textContent = text; };
+
+function draw() {
+  const s = state, app = s.app || {}, live = s.alerts.filter((a) => a.resolvedAt == null);
+  $('clock').textContent = `${pad(Math.floor(s.clock / 3600))}:${pad(Math.floor(s.clock / 60) % 60)}`;
+  $('practice').hidden = !app.practice;
+  $('phones').hidden = !app.phoneProblem;
+  if (app.phoneProblem) $('phones').textContent = `Phone alerts: ${app.phoneProblem}.`;
+  const counts = [[s.stats.free, 'free'], [s.stats.seated, 'seated'], [s.stats.dirty, 'to clear'], [s.stats.guests, s.stats.guests === 1 ? 'guest' : 'guests']];
+  $('counts').replaceChildren(...counts.map(([n, w]) => { const d = el('span'); d.append(el('b', '', n), w); return d; }));
+  const late = new Set(live.filter((a) => a.kind !== 'table-ready').map((a) => a.tableId));
+  sync($('tables'), s.tables, (t) => t.id, card, (c, t) => {
+    const d = s.details[t.id], blind = d.health !== 'ok', unset = t.status === 'free' && (d.look === 'not-set' || d.look === 'cleared');
+    c.className = `table ${t.status}${late.has(t.id) ? ' late' : ''}${blind ? ' blind' : ''}`;
+    set(c, '.name', t.id); set(c, '.seats', `${d.seats} seats`);
+    set(c, '.state', blind ? `No view. Last: ${WORDS[t.status]}` : t.status === 'dirty' && d.look === 'cleared' ? 'Cleared, not set' : unset ? 'Free, not set' : WORDS[t.status]);
+    set(c, '.party', t.partySize ? `Party of ${t.partySize}` : '');
+    c.dataset.timer = t.status === 'free' ? '' : t.timer;
+    set(c, '.why', d.reason);
+    c.querySelector('button').hidden = t.status !== 'dirty';
+  });
+  const kind = { 'no-waiter': 'is-waiting', 'needs-cleaning': 'is-dirty', 'table-ready': 'is-free' }, order = ['no-waiter', 'needs-cleaning', 'table-ready'];
+  live.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || a.raisedAt - b.raisedAt);
+  sync($('alerts'), live.length ? live : [{ id: 'none' }], (a) => a.id, (a) => { const li = el('li'); a.id === 'none' ? (li.className = 'quiet', li.textContent = 'Nothing right now.') : li.append(el('b', kind[a.kind]), el('span')); return li; },
+    (c, a) => { if (a.id === 'none') return; const t = s.tables.find((q) => q.id === a.tableId) || {}, n = tableName(a.tableId);
+      set(c, 'b', a.kind === 'no-waiter' ? `${n} has no waiter yet` : a.title);
+      set(c, 'span', a.kind === 'no-waiter' ? `${t.partySize ? `Party of ${t.partySize}, ` : ''}waiting ${clock(t.timer)}` : a.kind === 'needs-cleaning' ? `Guests left ${clock(t.timer)} ago` : 'Clean and set'); });
+  $('door').hidden = !app.door;
+  sync($('line'), s.queue.length ? s.queue : [{ id: 'none' }], (q) => q.id, (q) => { const li = el('li'); q.id === 'none' ? (li.className = 'quiet', li.textContent = 'Nobody is waiting.') : li.append(el('b'), el('span')); return li; },
+    (c, q) => { if (q.id === 'none') return; set(c, 'b', `Party of ${q.size}, ${clock(q.waited)}`);
+      set(c, 'span', !q.suggestedTableId ? 'No table fits them' : q.suggestedIn ? `${tableName(q.suggestedTableId)} next, in about ${about(q.suggestedIn)}` : `${tableName(q.suggestedTableId)} is free now`); });
+  taps(); tick();
+}
+function card(t) {
+  const c = el('li'), top = el('div', 'top'), b = el('button', 'action', 'Mark as ready');
+  b.type = 'button';
+  b.onclick = async () => { b.disabled = true; b.textContent = 'Sent'; try { await ask('/clean', { table: t.id }); } catch { b.textContent = 'Not sent, try again'; } setTimeout(() => { b.disabled = false; b.textContent = 'Mark as ready'; }, 2500); };
+  top.append(el('span', 'name'), el('span', 'seats small'));
+  c.append(top, el('p', 'state'), el('p', 'timer'), el('p', 'party'), el('p', 'why'), b);
+  return c;
+}
+function tick() {
+  const since = Math.min((performance.now() - got) / 1000, 3) * ((state && state.speed) || 1);
+  for (const c of $('tables').children) set(c, '.timer', c.dataset.timer === '' ? '' : clock(+c.dataset.timer + since));
+}
+setInterval(tick, 250);
+
+function taps() {
+  sync($('taps'), state.tables, (t) => t.id, (t) => {
+    const li = el('li'), seg = el('div', 'seg');
+    seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', `${tableName(t.id)} is`);
+    for (const [v, w] of TAPS) { const b = el('button', '', w); b.type = 'button'; b.dataset.v = v; b.setAttribute('aria-pressed', 'false');
+      b.onclick = async () => { try { await ask('/truth', { table: t.id, status: v }); REAL[t.id] = v; set(li, '.said', ''); } catch { set(li, '.said', 'Not saved, tap again'); } taps(); };
+      seg.append(b); }
+    li.append(el('b', '', t.id), seg, el('span', 'said')); return li;
+  }, (c, t) => { for (const b of c.querySelectorAll('button')) b.setAttribute('aria-pressed', String(REAL[t.id] === b.dataset.v)); });
+}
+
+async function week() { try { rep = await ask(`/report?weeks=${weeks}`); drawWeek(); } catch (e) { if (e.message !== 'key') { $('span').textContent = 'The report could not be loaded.'; $('filled').hidden = true; } } }
+function pick(id, fn) { $(id).onclick = (e) => { const n = e.target.dataset.n; if (!n) return; for (const b of $(id).children) b.setAttribute('aria-pressed', String(b === e.target)); fn(n); }; }
+pick('weeks', (n) => { weeks = +n; week(); });
+pick('which', (n) => { which = n; if (rep) drawWeek(); });
+function drawWeek() {
+  const day = (d) => new Date(`${d}T12:00`).toLocaleDateString('en', { day: 'numeric', month: 'short' }), t = rep.totals;
+  $('span').textContent = `${day(rep.from)} to ${day(rep.to)}`;
+  $('empty').hidden = !!rep.hours.length; $('filled').hidden = !rep.hours.length;
+  if (!rep.hours.length) return;
+  const facts = [['Busiest hour', rep.peaks.length ? `${rep.peaks[0].day} ${rep.peaks[0].hour}:00` : 'None yet'], ['Parties seated', t.parties], ['First waiter after', about(t.avgGreet)], ['Table ready again after', about(t.avgClean)], ['Usual stay', about(t.avgStay)], ['Wait at the door', about(t.avgLineWait)]];
+  $('facts').replaceChildren(...facts.map(([k, v]) => { const d = el('div'); d.append(el('dt', '', k), el('dd', '', v)); return d; }));
+  $('gridname').textContent = which === 'guests' ? 'Guests in each hour' : 'Waiters needed in each hour';
+  const rows = rep[which], top = Math.max(1, ...rows.flat().filter((v) => v != null)), head = el('tr');
+  head.append(el('td', ''), ...rep.hours.map((h) => { const e = el('th', '', `${h}:00`); e.scope = 'col'; return e; }));
+  const thead = el('thead'), body = el('tbody'); thead.append(head);
+  rows.forEach((row, n) => { const r = el('tr'), h = el('th', '', rep.days[n]); h.scope = 'row'; r.append(h);
+    for (const v of row) { const c = el('td', v == null ? 'off' : '', v ?? ''); if (v == null) c.setAttribute('aria-label', 'not watched'); else { const k = v / top; c.style.background = `rgb(31 71 166 / ${(0.06 + 0.94 * k).toFixed(2)})`; if (k > 0.7) c.style.color = '#fff'; } r.append(c); }
+    body.append(r); });
+  $('grid').replaceChildren(thead, body);
+  $('how').textContent = `Striped hours were not watched. Waiters needed counts ${rep.guestsPerWaiter} guests each.`;
+}
+show(); poll();
+</script>
+</body>
+</html>

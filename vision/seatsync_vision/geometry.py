@@ -14,6 +14,12 @@ def inside(polygon, x, y) -> bool:
     return cv2.pointPolygonTest(np.asarray(polygon, np.float32), (float(x), float(y)), False) >= 0
 
 
+def stands_in(areas, box) -> bool:
+    """Is a person in one of these floor areas? The feet decide. Slightly higher also counts, for feet hidden by others."""
+    x, h = (box[0] + box[2]) / 2, box[3] - box[1]
+    return any(inside(a, x, box[3] - f * h) for a in areas for f in (0.03, 0.2))
+
+
 def iou(a, b) -> float:
     w = min(a[2], b[2]) - max(a[0], b[0])
     h = min(a[3], b[3]) - max(a[1], b[1])

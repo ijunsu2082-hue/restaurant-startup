@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 
 from .config import Camera, Limits
-from .geometry import apply, covered, inside, iou
+from .geometry import apply, covered, inside, iou, stands_in
 
 
 @dataclass
@@ -84,6 +84,7 @@ class Seating:
         move = (lambda p: p) if shift is None else (lambda p: apply(shift, p))
         zones = {k: np.float32(move(z)) for k, z in self.zones.items()}
         exits = [np.float32(move(e)) for e in self.camera.exits]
+        lines = [np.float32(move(a)) for a in self.camera.lines]
         visits = set()
         for k in tracks:
             p = self.people.setdefault(k.id, _Person())
@@ -93,7 +94,8 @@ class Seating:
                 if m is not None:
                     p.looks += 1
                     p.uniform += (m - p.uniform) / min(p.looks, 15)
-            table = self._table(k.box, zones, p.table)
+            # Somebody waiting in the line may stand right behind a table. They are not its guest.
+            table = None if lines and not p.settled and stands_in(lines, k.box) else self._table(k.box, zones, p.table)
             if table != p.table and (table or t - p.last_in > 2.0):
                 self._leave(p, visits)
                 if table:

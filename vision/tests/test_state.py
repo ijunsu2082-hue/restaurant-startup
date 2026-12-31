@@ -194,3 +194,30 @@ def test_staff_laying_a_table_taken_for_a_party():
     b.go(60, HIDDEN, guests=1)
     b.go(300, MATCH)
     assert [s for _, s in b.states] == ["waiting", "free"]
+
+
+def test_an_arm_over_a_set_table_does_not_make_the_guests_staff():
+    m, t = TableMachine("T1", Limits()), 0.0
+
+    def go(seconds, people, look):
+        nonlocal t
+        for _ in range(seconds):
+            t += 1
+            m.update(t, Seen(people, Verdict(look, 1, 0, 2, 0.9)))
+
+    go(10, People(), "match")
+    go(20, People(others=1), "differ")
+    assert m.look == "set"
+    go(60, People(guests=2, since=11.0, confidence=0.9), "hidden")
+    go(60, People(), "differ")
+    assert m.status == "dirty", m.reason
+    go(5, People(), "differ")
+
+
+def test_a_table_left_half_laid_is_still_noticed():
+    m = TableMachine("T1", Limits())
+    for t in range(1, 11):
+        m.update(t, Seen(People(), Verdict("match", 1, 0, 0, 0.9)))
+    for t in range(11, 20):
+        m.update(t, Seen(People(), Verdict("differ", 1, 90, 2, 0.9)))
+    assert m.status == "free" and m.look == "not-set"
